@@ -2,13 +2,11 @@
   "environments": {
     "test-production": {
       "approvers": ["test-approvers"],
-      "allowSelfApproval": true,
-      "githubEnvironment": true
+      "allowSelfApproval": true
     },
     "test-locked": {
       "approvers": ["test-approvers"],
-      "allowSelfApproval": false,
-      "githubEnvironment": true
+      "allowSelfApproval": false
     }
   }
 }
