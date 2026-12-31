@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { TAKES_PULL_REQUESTS } from "../shared/config.ts";
-import { ownerOf } from "../shared/deployments.ts";
+import { ownersOf } from "../shared/deployments.ts";
 import { type Command, HELP, readCommand } from "./commands.ts";
 import { addComment } from "./comments.ts";
 import { type Api, connect, env, plain, readRunning } from "./github.ts";
@@ -28,7 +28,8 @@ async function onComment(api: Api, event: { comment: { id: number; body: string;
   }
   // Such as `/deployment`.
   if (!command) return;
-  await api("POST", `/issues/comments/${comment.id}/reactions`, { content: "eyes" });
+  // Only a sign that something happens, so the command also works without it.
+  await api("POST", `/issues/comments/${comment.id}/reactions`, { content: "eyes" }).catch(console.warn);
 
   const { action, environment, services, takeOver } = command;
   if (!TAKES_PULL_REQUESTS[environment]) {
@@ -60,7 +61,8 @@ async function onClosed(api: Api, event: { pull_request: { number: number; merge
     (run: { status: string; display_title: string }) =>
       run.status !== "completed" && run.display_title.startsWith(`Deploy PR #${number} to staging:`),
   );
-  if (!isDeploying && ownerOf(await readRunning(api, "staging"))?.number !== number) {
+  const owners = ownersOf(await readRunning(api, "staging"));
+  if (!isDeploying && !owners.some((owner) => owner.number === number)) {
     console.log("This pull request does not have staging");
     return;
   }

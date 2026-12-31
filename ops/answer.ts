@@ -14,9 +14,14 @@ const rows = Object.values(running).map(
   ({ service, version, sha, source }) => `| ${service} | ${plain(version)} | \`${sha.slice(0, 7)}\` from ${nameOf(source)} |`,
 );
 const result = env("OUTCOME") === "success" ? "✅ Done" : "❌ This did not work";
-const state = owner ? `PR #${owner.number} has ${environment} now` : `${environment} runs only \`main\` now`;
+const state = owner
+  ? `PR #${owner.number} has ${environment} now`
+  : rows.length
+    ? `${environment} runs only \`main\` now`
+    : `Nothing runs in ${environment} yet`;
+const table = rows.length ? `\n\n| Service | Version | Commit |\n| --- | --- | --- |\n${rows.join("\n")}` : "";
 await updateComment(
   api,
   env("COMMENT_ID"),
-  `${result}. ${state}. [See the run](${runUrl()}).\n\n| Service | Version | Commit |\n| --- | --- | --- |\n${rows.join("\n")}`,
+  `${result}. ${state}. [See the run](${runUrl()}).${table}`,
 );

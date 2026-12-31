@@ -73,14 +73,22 @@ export const sameSource = (a: Source, b: Source): boolean =>
 
 export const nameOf = (source: Source): string => (source.type === "main" ? "main" : `PR #${source.number}`);
 
-/** The pull request that has an environment, if one of its services runs its code. There is never more than one. */
-export function ownerOf(running: Running): PullRequestSource | null {
-  for (const service of SERVICES) {
-    const source = running[service]?.source;
-    if (source?.type === "pull_request") return source;
+/**
+ * The pull requests whose code runs in an environment, the latest first. There is more than one only when a job
+ * failed while one pull request took the environment over from another.
+ */
+export function ownersOf(running: Running<Release & { deploymentId?: number }>): PullRequestSource[] {
+  const owners: PullRequestSource[] = [];
+  const latestFirst = Object.values(running).sort((a, b) => (b.deploymentId ?? 0) - (a.deploymentId ?? 0));
+  for (const { source } of latestFirst) {
+    if (source.type === "pull_request" && !owners.some((owner) => sameSource(owner, source))) owners.push(source);
   }
-  return null;
+  return owners;
 }
+
+/** The pull request that has an environment. */
+export const ownerOf = (running: Running<Release & { deploymentId?: number }>): PullRequestSource | null =>
+  ownersOf(running)[0] ?? null;
 
 export interface Request {
   environment: EnvironmentName;
@@ -90,7 +98,7 @@ export interface Request {
   sha: string;
   /** The newest commit on `main`, for services that another pull request has to give back. */
   mainSha: string;
-  running: Running;
+  running: Running<Release & { deploymentId?: number }>;
   /** The pull request for which someone asks, also when it gives the environment back to `main`. */
   onBehalfOf: number | null;
   takeOver: boolean;
@@ -115,8 +123,9 @@ export function decide(request: Request): Decision {
   if (source.type === "pull_request" && !TAKES_PULL_REQUESTS[environment]) {
     return no(`Only commits on main can go to ${environment}. Merge the pull request first`);
   }
-  const owner = ownerOf(running);
-  if (owner && owner.number !== onBehalfOf && !takeOver) {
+  const owners = ownersOf(running);
+  const [owner] = owners;
+  if (owner && !takeOver && !owners.some(({ number }) => number === onBehalfOf)) {
     return no(`${nameOf(owner)} has ${environment} at the moment`, true);
   }
   const targets: Target[] = [];
@@ -129,8 +138,9 @@ export function decide(request: Request): Decision {
       targets.push({ service, sha: mainSha, source: { type: "main" }, why: "returned" });
     }
   }
-  const after: Running = { ...running };
-  for (const { service, source } of targets) after[service] = { ...(after[service] as Release), service, source };
+  if (source.type === "pull_request") return { ok: true, targets, owner: source };
+  const after = { ...running };
+  for (const { service } of targets) delete after[service];
   return { ok: true, targets, owner: ownerOf(after) };
 }
 

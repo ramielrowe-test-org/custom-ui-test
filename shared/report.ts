@@ -202,6 +202,10 @@ export function readProgress(data: unknown): Progress {
   };
 }
 
+/** Collections that should have run, but whose job ended without results. */
+export const missingFrom = ({ options, collections }: Report): CollectionId[] =>
+  options.collections.filter((id) => !collections.some((each) => each.id === id));
+
 export type Totals = Record<TestStatus, number> & { all: number };
 
 export function count(collections: readonly CollectionSummary[]): Totals {

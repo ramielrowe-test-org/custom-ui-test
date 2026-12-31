@@ -60,6 +60,7 @@ jobs:
       pull-requests: write # to update the comment
     outputs:
       targets: ${{ steps.plan.outputs.targets }}
+      refused: ${{ steps.plan.outputs.refused }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,8 +105,10 @@ jobs:
       contents: read
       deployments: write
       id-token: write # for live data
+      pull-requests: read
     env:
       TARGET: ${{ toJSON(matrix.target) }}
+      TARGETS: ${{ needs.plan.outputs.targets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -145,7 +148,7 @@ jobs:
     name: Answer the comment
     needs: [plan, deploy]
     # After a refusal, the plan has already answered.
-    if: always() && inputs.comment_id && needs.plan.result == 'success'
+    if: always() && inputs.comment_id && needs.plan.outputs.refused != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

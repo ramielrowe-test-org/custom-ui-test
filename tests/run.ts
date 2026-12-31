@@ -1,6 +1,7 @@
 // Runs one collection against services that it starts, and gives the results.
 
 import { spawn } from "node:child_process";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { CollectionId, Service } from "../shared/config.ts";
 import { SERVICES } from "../shared/config.ts";
@@ -24,8 +25,17 @@ export function chosen(id: CollectionId, { level, match }: Pick<Options, "level"
 /** Milliseconds that each request to a service takes at least, roughly. */
 const LATENCY = 60;
 
+export interface StartOptions {
+  firstPort?: number;
+  /** Another user for the services. They can then not read the variables and files of this one. */
+  runAs?: string | undefined;
+}
+
 /** Starts the services from their folders, each on its own port. */
-export async function start(folders: Partial<Record<Service, string>>, firstPort = 4100) {
+export async function start(
+  folders: Partial<Record<Service, string>>,
+  { firstPort = 4100, runAs }: StartOptions = {},
+) {
   const addresses = {} as Addresses;
   SERVICES.forEach((service, index) => {
     addresses[service] = `http://127.0.0.1:${firstPort + index}`;
@@ -40,7 +50,11 @@ export async function start(folders: Partial<Record<Service, string>>, firstPort
       BACKEND_URL: addresses.backend,
       LATENCY: String(LATENCY),
     };
-    return [spawn(process.execPath, ["server.js"], { cwd: folder, env, stdio: ["ignore", "inherit", "inherit"] })];
+    const command = runAs
+      ? ["sudo", "-n", "-u", runAs, "env", "-i", ...Object.entries(env).map(([name, value]) => `${name}=${value}`), process.execPath]
+      : [process.execPath];
+    const [program = "", ...options] = [...command, join(folder, "server.js")];
+    return [spawn(program, options, { env, cwd: "/", stdio: ["ignore", "inherit", "inherit"] })];
   });
   const stop = () => {
     for (const child of children) child.kill("SIGKILL");

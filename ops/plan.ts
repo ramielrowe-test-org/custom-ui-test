@@ -25,6 +25,16 @@ async function mainHead(api: Api): Promise<string> {
   return commit.sha;
 }
 
+/** How the second commit relates to the first one. Null when GitHub does not know one of them. */
+async function compare(api: Api, from: string, to: string): Promise<string | null> {
+  try {
+    return (await api("GET", `/compare/${from}...${to}?per_page=1`)).status;
+  } catch (error) {
+    if (error instanceof GitHubError && [404, 422].includes(error.status)) return null;
+    throw error;
+  }
+}
+
 /** Finds the pull request, and the commit of it that goes out. */
 async function fromPullRequest(api: Api, number: number, commit: string): Promise<{ source: Source; sha: string }> {
   const pull = await api("GET", `/pulls/${number}`).catch((error) => {
@@ -38,10 +48,10 @@ async function fromPullRequest(api: Api, number: number, commit: string): Promis
   }
   const sha = commit || pull.head.sha;
   if (sha !== pull.head.sha) {
-    const { status } = await api("GET", `/compare/${sha}...${pull.head.sha}?per_page=1`);
-    const { status: onMain } = await api("GET", `/compare/${await mainHead(api)}...${sha}?per_page=1`);
+    const status = await compare(api, sha, pull.head.sha);
+    const onMain = await compare(api, await mainHead(api), sha);
     // It has to be a part of the pull request, and not only of what the pull request started from.
-    if (status !== "ahead" || !["ahead", "diverged"].includes(onMain)) {
+    if (status !== "ahead" || (onMain !== "ahead" && onMain !== "diverged")) {
       throw new Refused(`${sha.slice(0, 7)} is not a commit of PR #${number}. Someone may have pushed over it`);
     }
   }
@@ -50,8 +60,7 @@ async function fromPullRequest(api: Api, number: number, commit: string): Promis
 
 async function fromMain(commit: string, head: string, api: Api): Promise<{ source: Source; sha: string }> {
   if (commit && commit !== head) {
-    const answer = await api("GET", `/compare/${commit}...${head}?per_page=1`).catch(() => null);
-    if (answer?.status !== "ahead") throw new Refused(`${commit.slice(0, 7)} is not on main`);
+    if ((await compare(api, commit, head)) !== "ahead") throw new Refused(`${commit.slice(0, 7)} is not on main`);
   }
   return { sha: commit || head, source: { type: "main" } };
 }
@@ -67,7 +76,12 @@ async function describe(api: Api, service: Service, sha: string) {
     }),
     api("GET", `/commits/${sha}?per_page=1`),
   ]);
-  const { version } = JSON.parse(Buffer.from(file.content, "base64").toString());
+  let version: unknown;
+  try {
+    ({ version } = JSON.parse(Buffer.from(file.content, "base64").toString()));
+  } catch {
+    throw new Refused(`The package.json of the ${service} in ${sha.slice(0, 7)} is not valid JSON`);
+  }
   return {
     version: String(version).slice(0, 40),
     message: String(commit.commit.message).split("\n")[0]?.slice(0, 200) ?? "",

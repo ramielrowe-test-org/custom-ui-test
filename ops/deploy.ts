@@ -9,18 +9,16 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { oneOf, text } from "../shared/checks.ts";
 import { ENVIRONMENTS } from "../shared/config.ts";
-import { nameOf, type PlannedTarget, type Release, readPlan, releaseOf } from "../shared/deployments.ts";
+import { nameOf, ownersOf, type PlannedTarget, type Release, readPlan, releaseOf, sameSource } from "../shared/deployments.ts";
 import { type Api, complain, connect, env, readRunning, requester, runUrl, setOutput } from "./github.ts";
 
 const environment = oneOf(env("ENVIRONMENT"), ENVIRONMENTS, "environment");
-const target = readTarget();
+const [target] = readTargets([JSON.parse(env("TARGET"))]) as [PlannedTarget];
 const { service } = target;
 
-function readTarget(): PlannedTarget {
-  // The same check as for a whole plan.
-  const targets = [JSON.parse(env("TARGET"))];
-  const plan = readPlan({ environment, services: [], requestedBy: "", note: "", source: { type: "main" }, targets });
-  return plan.targets[0] as PlannedTarget;
+/** The same check as for a whole plan. */
+function readTargets(targets: unknown): PlannedTarget[] {
+  return readPlan({ environment, services: [], requestedBy: "", note: "", source: { type: "main" }, targets }).targets;
 }
 
 /** Shows in the app how far this is. Without the app, nothing happens. */
@@ -39,12 +37,27 @@ async function setStatus(api: Api, id: string | number, state: string, descripti
   });
 }
 
+/** Someone can run a failed job again much later, and then the plan does not run again. */
+async function outdated(api: Api): Promise<string | null> {
+  const running = await readRunning(api, environment);
+  if ((running[service]?.deploymentId ?? null) !== (target.from?.deploymentId ?? null)) {
+    return `Another deployment of ${service} came first`;
+  }
+  const { source } = target;
+  if (source.type === "main") return null;
+  const { state } = await api("GET", `/pulls/${source.number}`);
+  if (state !== "open") return `${nameOf(source)} is closed`;
+  // This run replaces these services too, but maybe not yet.
+  for (const each of readTargets(JSON.parse(env("TARGETS")))) delete running[each.service];
+  const other = ownersOf(running).find((owner) => !sameSource(owner, source));
+  return other ? `${nameOf(other)} has ${environment} now` : null;
+}
+
 async function start() {
   const api = connect();
-  const running = await readRunning(api, environment);
-  // Someone can run a job again much later, when something else is deployed.
-  if ((running[service]?.deploymentId ?? null) !== (target.from?.deploymentId ?? null)) {
-    complain(`Another deployment of ${service} came first. Start a new one`);
+  const problem = await outdated(api);
+  if (problem) {
+    complain(`${problem}. Start a new deployment`);
     process.exit(1);
   }
   const { sha, version, message, source } = target;

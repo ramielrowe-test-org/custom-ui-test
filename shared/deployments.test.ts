@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SERVICES, type Service } from "./config.ts";
-import { decide, ownerOf, readPlan, readRunTitle, type Release, releaseOf, type Request, type Running, type Source } from "./deployments.ts";
+import { decide, ownerOf, ownersOf, readPlan, readRunTitle, type Release, releaseOf, type Request, type Running, type Source } from "./deployments.ts";
 
 const MAIN: Source = { type: "main" };
 const pr = (number: number): Source => ({ type: "pull_request", number, title: `Change ${number}`, branch: `b${number}` });
@@ -62,6 +62,16 @@ test("two pull requests never share an environment", () => {
   const decision = ask({ source: pr(2), onBehalfOf: 2, services: ["frontend"], takeOver: true, running: now });
   assert.deepEqual(short(decision), ["frontend new 2", "backend main main"]);
   assert.equal(decision.ok && decision.owner?.number, 2);
+});
+
+test("a takeover that worked only in part can go on from either side", () => {
+  const now: Request["running"] = running(pr(1), pr(2), pr(2));
+  assert.deepEqual(short(ask({ source: pr(2), onBehalfOf: 2, services: ["frontend"], running: now })), ["frontend new 2"]);
+  assert.equal(ask({ onBehalfOf: 2, running: now }).ok, true);
+  assert.equal(ask({ source: pr(3), onBehalfOf: 3, running: now }).ok, false);
+  const latest = { ...now, worker: { ...release("worker", pr(2)), deploymentId: 9 } };
+  assert.equal(ownerOf(latest)?.number, 2);
+  assert.deepEqual(ownersOf(latest).map(({ number }) => number), [2, 1]);
 });
 
 test("one service can go back to main while the pull request keeps the others", () => {

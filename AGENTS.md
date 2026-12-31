@@ -15,8 +15,8 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
 - Only `plan` in `deploy.yml` decides. It runs inside the concurrency group of the environment, so nothing changes until the jobs
   are done. `deploy.ts start` checks again, because someone can run a failed job again much later.
 - Scripts and rules always come from `main`. Code of a pull request is checked out only as `source`, and jobs with a token
-  that can write never run it. Only the jobs of `test-suite` run it, with a token that can only read, and without the
-  variables of the job.
+  that can write never run it. Only the jobs of `test-suite` run it, as the user `nobody`, so that it cannot read the credentials
+  of the job. Keep it so, because the job can get tokens for live data.
 - `requested_by`, `comment_id` and `on_behalf_of` are for `ops/pull-request.ts`. `requested_by` counts only when a workflow of this repo
   started the run.
 - The names of runs are read by `readRunTitle`. Change both together.

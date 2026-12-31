@@ -4,7 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, write
 import { join } from "node:path";
 import { list, object } from "../shared/checks.ts";
 import { COLLECTIONS } from "../shared/config.ts";
-import { count, readCollection, readDetails, readReport } from "../shared/report.ts";
+import { count, missingFrom, readCollection, readDetails, readReport } from "../shared/report.ts";
 import { env, plain } from "./github.ts";
 
 const results = existsSync("out/results")
@@ -30,6 +30,7 @@ for (const details of results.flatMap(({ details }) => list(details, readDetails
 }
 
 const { all, failed, flaky } = count(report.collections);
+const missing = missingFrom(report);
 const rows = report.collections.flatMap(({ tests }) =>
   tests
     .filter(({ status }) => status === "failed" || status === "flaky")
@@ -38,5 +39,5 @@ const rows = report.collections.flatMap(({ tests }) =>
 const table = rows.length ? `\n\n| | Test | Why |\n| --- | --- | --- |\n${rows.join("\n")}` : "";
 appendFileSync(
   env("GITHUB_STEP_SUMMARY"),
-  `## ${report.environment}: ${all - failed} of ${all} tests passed${flaky ? `, ${flaky} of them only on another try` : ""}${table}\n`,
+  `## ${report.environment}: ${all - failed} of ${all} tests passed${flaky ? `, ${flaky} of them only on another try` : ""}${missing.length ? `. No results from: ${missing.join(", ")}` : ""}${table}\n`,
 );

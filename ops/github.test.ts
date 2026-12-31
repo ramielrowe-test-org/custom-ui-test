@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { updateComment } from "./comments.ts";
+import { change } from "./comments.ts";
 import { type Api, plain, readRunning } from "./github.ts";
 
 const release = (service: string, sha: string) => ({
@@ -35,9 +35,9 @@ test("finds the newest successful deployment of each service", async () => {
 });
 
 test("changes only comments of its own", async () => {
-  const change = async (login: string, body: string) => {
+  const tryAs = async (login: string, body: string) => {
     let changed = false;
-    await updateComment(
+    await change(
       async (method) => {
         if (method === "PATCH") changed = true;
         return { user: { login }, body };
@@ -47,9 +47,9 @@ test("changes only comments of its own", async () => {
     );
     return changed;
   };
-  assert.equal(await change("github-actions[bot]", "Hello\n\n<!-- shop-deployments -->"), true);
-  await assert.rejects(change("sam", "Hello\n\n<!-- shop-deployments -->"));
-  await assert.rejects(change("github-actions[bot]", "Something else"));
+  assert.equal(await tryAs("github-actions[bot]", "Hello\n\n<!-- shop-deployments -->"), true);
+  await assert.rejects(tryAs("sam", "Hello\n\n<!-- shop-deployments -->"));
+  await assert.rejects(tryAs("github-actions[bot]", "Something else"));
 });
 
 test("text from people cannot format or mention", () => {

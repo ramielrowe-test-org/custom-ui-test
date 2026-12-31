@@ -9,9 +9,14 @@ export async function addComment(api: Api, pullRequest: number, text: string): P
   return id;
 }
 
-/** The ID comes from an input, so this changes only comments that a workflow wrote for this. */
+/** Updates an answer. A deployment does not depend on it, because someone can delete the comment. */
 export async function updateComment(api: Api, id: string, text: string): Promise<void> {
   if (!id) return;
+  await change(api, id, text).catch((error) => console.log(`::warning::The comment was not updated: ${error.message}`));
+}
+
+/** The ID comes from an input, so this changes only comments that a workflow wrote for this. */
+export async function change(api: Api, id: string, text: string): Promise<void> {
   if (!/^\d+$/.test(id)) throw new Error("comment_id has to be a number");
   const comment = await api("GET", `/issues/comments/${id}`);
   if (comment.user?.login !== "github-actions[bot]" || !comment.body?.endsWith(MARKER)) {
