@@ -4,9 +4,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ENVIRONMENTS, type EnvironmentName, type Service } from "../shared/config.ts";
 import { oneOf } from "../shared/checks.ts";
-import { decide, nameOf, type Plan, PLAN_FORMAT, type PlannedTarget, readServices, type Source } from "../shared/deployments.ts";
+import { decide, nameOf, type Plan, PLAN_FORMAT, type PlannedTarget, readServices, type Source, Unreadable } from "../shared/deployments.ts";
 import { updateComment } from "./comments.ts";
-import { type Api, complain, connect, env, GitHubError, plain, readRunning, requester, runUrl, setOutput, Unreadable } from "./github.ts";
+import { type Api, complain, connect, env, GitHubError, plain, readRunning, requester, runUrl, setOutput } from "./github.ts";
 
 const SHA = /^[0-9a-f]{40}$/;
 

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Unreadable } from "../shared/deployments.ts";
 import { change } from "./comments.ts";
-import { type Api, plain, readRunning, Unreadable } from "./github.ts";
+import { type Api, plain, readRunning } from "./github.ts";
 
 const release = (service: string, sha: string) => ({
   service,

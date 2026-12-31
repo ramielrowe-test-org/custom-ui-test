@@ -9,8 +9,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { oneOf, text } from "../shared/checks.ts";
 import { ENVIRONMENTS, LIVE_DATA } from "../shared/config.ts";
-import { nameOf, type Phase, PLAN_FORMAT, type PlannedTarget, RELEASE_FORMAT, type Release, readPlan, serviceOf, whyOutdated } from "../shared/deployments.ts";
-import { type Api, complain, connect, env, readRunning, requester, runUrl, setOutput, Unreadable } from "./github.ts";
+import { nameOf, type Phase, PLAN_FORMAT, type PlannedTarget, RELEASE_FORMAT, type Release, readPlan, serviceOf, Unreadable, whyOutdated } from "../shared/deployments.ts";
+import { type Api, complain, connect, env, readRunning, requester, runUrl, setOutput } from "./github.ts";
 
 const environment = oneOf(env("ENVIRONMENT"), ENVIRONMENTS, "environment");
 const [target] = readTargets([JSON.parse(env("TARGET"))]) as [PlannedTarget];

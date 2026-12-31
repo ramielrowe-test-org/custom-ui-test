@@ -22,7 +22,7 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
   started the run.
 - The names of runs are read by `readRunTitle`. Change both together, and keep reading the old ones.
 - What the plugin looks for in the workflows is in `shared/config.ts`: inputs, artifacts, live data, jobs and steps.
-  `workflows.test.ts` compares it with the YAML.
+  `workflows.test.ts` compares it with the YAML. The scripts use the same constant for live data.
 - Add a test of the shop to a file in `tests/collections`. Its ID is its place in the list, so add it at the end.
 - `approvals.yml`, `gate-rules.json` and the workflows that the README lists under "Other workflows" belong to tries on the real
   GitHub. Leave them alone.
@@ -35,8 +35,11 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
 - A merge changes the workflows at once. The app changes only when someone updates it, and a tab that is open even later.
   A run that someone starts again uses its old scripts, up to 30 days later. So old and new code read the same data.
 - Add fields, and make them optional in the reader. That needs no new number, because older code ignores them.
-- A new number is only for data that older code would misread. Then all deployments stop for older scripts. So first merge a
-  reader for both and update the app, wait 30 days for the old runs, and only then write the new format.
+- A new number is only for data that older code would misread. Then all deployments stop for older scripts. So first
+  write the old and the new fields together, and let the reader accept the next number. For that, raise only the number that it gives
+  to `checkFormat`. Then update the app, wait 30 days for the old runs, and only after that raise the constant and drop the old fields.
+- Older code does not know a new service, so it ignores its deployments and cannot open its plans. Update the app before the first
+  deployment of it.
 - `Release` needs the most care. Deployments don't expire, and `Report` contains releases too. `service` stays where it is in
   every format.
 - When `readRunning` or `useEnvironment` cannot read the newest successful deployment of a service, that is an error. Never skip

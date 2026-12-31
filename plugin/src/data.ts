@@ -11,9 +11,9 @@ import {
   useWorkflows,
 } from "@github-custom-ui/sdk";
 import { useEffect, useMemo } from "react";
-import { list, NewerFormat, number, object, text } from "../../shared/checks.ts";
+import { list, number, object, text } from "../../shared/checks.ts";
 import { type EnvironmentName, SERVICES, WORKFLOWS } from "../../shared/config.ts";
-import { type Release, type Running, readRelease, readRunTitle, serviceOf } from "../../shared/deployments.ts";
+import { addRunning, type Release, type Running, readRunTitle } from "../../shared/deployments.ts";
 
 /** The repo that this plugin is about. */
 export function useShop(): RepoRef {
@@ -23,6 +23,8 @@ export function useShop(): RepoRef {
 
 export const TITLES: Record<EnvironmentName, string> = { staging: "Staging", production: "Production" };
 
+const HINT = "Reload the page. If that does not help, the app may need an update.";
+
 /** For data from a workflow. The workflows change with each merge, and the app only when someone updates it. */
 export const orUpdate =
   <T>(read: (data: unknown) => T) =>
@@ -30,11 +32,9 @@ export const orUpdate =
     try {
       return read(data);
     } catch (cause) {
-      if (!(cause instanceof NewerFormat)) throw cause;
-      throw new Error(`${cause.message}. Reload the page. If that does not help, update the app.`, { cause });
+      throw new Error(`${cause instanceof Error ? cause.message : cause}. ${HINT}`, { cause });
     }
   };
-const readDeployed = orUpdate(readRelease);
 
 export interface Deployed extends Release {
   deploymentId: number;
@@ -62,17 +62,14 @@ export function useEnvironment(environment: EnvironmentName): EnvironmentState {
   });
   const { running, unreadable } = useMemo(() => {
     const running: Running<Deployed> = {};
-    for (const { id, payload, state, runId, updatedAt } of data ?? []) {
-      const service = state === "success" ? serviceOf(payload) : null;
-      if (!service || running[service]) continue;
-      try {
-        running[service] = { ...readDeployed(payload), deploymentId: id, runId, at: updatedAt };
-      } catch (cause) {
-        const why = cause instanceof Error ? cause.message : String(cause);
-        return { running, unreadable: new Error(`What is live as ${service} cannot be read. ${why}`, { cause }) };
+    try {
+      for (const { id, payload, state, runId, updatedAt } of data ?? []) {
+        if (state === "success") addRunning(running, payload, { deploymentId: id, runId, at: updatedAt });
       }
+      return { running, unreadable: null };
+    } catch (cause) {
+      return { running, unreadable: new Error(`${(cause as Error).message}. ${HINT}`, { cause }) };
     }
-    return { running, unreadable: null };
   }, [data]);
   const isUnclear =
     data !== undefined && hasMore && data.length < MOST && SERVICES.some((service) => !running[service]);

@@ -122,7 +122,7 @@ function ReportOf({ run, environment }: NamedRun) {
 }
 
 const asSearch = ({ collections, level, match, retries, timeLimit }: Options) => ({
-  collections: collections.length === COLLECTIONS.length ? undefined : collections.join(","),
+  collections: COLLECTIONS.every(({ id }) => collections.includes(id)) ? undefined : collections.join(","),
   level,
   match,
   retries: String(retries),

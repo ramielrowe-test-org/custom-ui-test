@@ -2,7 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { type DeployInput, TAKES_PULL_REQUESTS } from "../shared/config.ts";
-import { ownersOf } from "../shared/deployments.ts";
+import { ownersOf, Unreadable } from "../shared/deployments.ts";
 import { type Command, HELP, readCommand } from "./commands.ts";
 import { addComment } from "./comments.ts";
 import { type Api, connect, env, plain, readRunning } from "./github.ts";
@@ -61,12 +61,18 @@ async function onClosed(api: Api, event: { pull_request: { number: number; merge
     (run: { status: string; display_title: string }) =>
       run.status !== "completed" && run.display_title.startsWith(`Deploy PR #${number} to staging:`),
   );
-  const owners = ownersOf(await readRunning(api, "staging"));
-  if (!isDeploying && !owners.some((owner) => owner.number === number)) {
-    console.log("This pull request does not have staging");
-    return;
-  }
   const why = merged ? "is merged" : "is closed";
+  try {
+    if (!isDeploying && !ownersOf(await readRunning(api, "staging")).some((owner) => owner.number === number)) {
+      console.log("This pull request does not have staging");
+      return;
+    }
+  } catch (error) {
+    if (!(error instanceof Unreadable)) throw error;
+    const text = `This pull request ${why}, but nobody can tell whether it has staging. ${plain(error.message)}. When that is solved, write \`/return staging\` here if it still does.`;
+    await addComment(api, number, `❌ ${text}`);
+    throw error;
+  }
   const reply = await addComment(api, number, `⏳ This pull request ${why}, so staging goes back to \`main\`.`);
   await start(api, {
     environment: "staging",

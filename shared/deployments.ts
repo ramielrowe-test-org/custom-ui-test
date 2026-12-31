@@ -63,7 +63,7 @@ export function readRelease(data: unknown): Release {
 
 /**
  * The service that a deployment is about, in any format. Null when something else made the deployment, such as GitHub
- * for a job.
+ * for a job, and for a service that this version does not have.
  *
  * What names a service is a release, even if `readRelease` cannot read it. To skip that one would show an older version
  * as live, and let someone deploy over it.
@@ -75,6 +75,21 @@ export function serviceOf(payload: unknown): Service | null {
 
 /** What runs in an environment. A service that was never deployed is missing. */
 export type Running<T extends Release = Release> = { [Name in Service]?: T };
+
+/** Nobody can say what runs in an environment, because the live deployment of a service cannot be read. */
+export class Unreadable extends Error {}
+
+/** Adds a deployment that succeeded. They have to come newest first, so an earlier one of the same service counts. */
+export function addRunning<T extends { deploymentId: number }>(running: Running<Release & T>, payload: unknown, facts: T): void {
+  const service = serviceOf(payload);
+  if (!service || running[service]) return;
+  try {
+    running[service] = { ...readRelease(payload), ...facts };
+  } catch (cause) {
+    const why = cause instanceof Error ? cause.message : String(cause);
+    throw new Unreadable(`Deployment ${facts.deploymentId} of ${service} cannot be read. ${why}`, { cause });
+  }
+}
 
 export type PullRequestSource = Extract<Source, { type: "pull_request" }>;
 
@@ -198,7 +213,7 @@ export function readPlan(data: unknown): Plan {
   return {
     format: PLAN_FORMAT,
     environment: oneOf(plan.environment, ENVIRONMENTS, "environment"),
-    services: list(plan.services, (service) => oneOf(service, SERVICES), "services"),
+    services: list(plan.services, (service) => oneOf(service, SERVICES, "Each service"), "services"),
     requestedBy: text(plan.requestedBy, "requestedBy"),
     note: text(plan.note, "note"),
     source: readSource(plan.source),

@@ -4,7 +4,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { NewerFormat } from "./checks.ts";
 import { PLAN_FORMAT, readPlan, readRelease, RELEASE_FORMAT, serviceOf } from "./deployments.ts";
 import { count, missingFrom, readDetails, readReport, REPORT_FORMAT } from "./report.ts";
 
@@ -35,9 +34,9 @@ test("the samples still mean the same", () => {
 });
 
 test("says when data is too new, whatever the rest looks like", () => {
-  assert.throws(() => readRelease({ format: RELEASE_FORMAT + 1 }), NewerFormat);
-  assert.throws(() => readPlan({ format: PLAN_FORMAT + 1 }), NewerFormat);
-  assert.throws(() => readReport({ format: REPORT_FORMAT + 1 }), NewerFormat);
+  assert.throws(() => readRelease({ format: RELEASE_FORMAT + 1 }), /format 2/);
+  assert.throws(() => readPlan({ format: PLAN_FORMAT + 1 }), /format 2/);
+  assert.throws(() => readReport({ format: REPORT_FORMAT + 1 }), /format 2/);
   assert.equal(serviceOf({ ...sample("release/main.json"), format: RELEASE_FORMAT + 1 }), "frontend");
 });
 
