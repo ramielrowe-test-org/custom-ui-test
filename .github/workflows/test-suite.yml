@@ -1,0 +1,144 @@
+name: test-suite
+
+# Runs the tests of the shop against what is deployed to an environment. The app starts it.
+run-name: "Test ${{ inputs.environment }}: ${{ inputs.collections }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: What to test
+        type: choice
+        options: [staging, production]
+        required: true
+      collections:
+        description: smoke, catalog, checkout, orders and speed, separated by commas, or all
+        default: all
+      level:
+        description: Only the critical tests, or all of them
+        type: choice
+        options: [full, critical]
+        default: full
+      match:
+        description: Only tests with this text in their name
+      retries:
+        description: How often a failed test is tried again, up to 3
+        type: number
+        default: 0
+      time_limit:
+        description: The limit for the speed tests in milliseconds
+        type: number
+        default: 400
+      note:
+        description: Why you test
+
+permissions: {}
+
+env:
+  ENVIRONMENT: ${{ inputs.environment }}
+
+jobs:
+  plan:
+    name: Plan
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      collections: ${{ steps.plan.outputs.collections }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Find out what to test
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COLLECTIONS: ${{ inputs.collections }}
+          LEVEL: ${{ inputs.level }}
+          MATCH: ${{ inputs.match }}
+          RETRIES: ${{ inputs.retries }}
+          TIME_LIMIT: ${{ inputs.time_limit }}
+          NOTE: ${{ inputs.note }}
+          REQUESTED_BY: ""
+        run: node ops/test-plan.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-plan
+          path: out/plan.json
+          overwrite: true
+
+  test:
+    name: Test ${{ matrix.collection }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        collection: ${{ fromJSON(needs.plan.outputs.collections) }}
+    permissions:
+      contents: read
+      id-token: write # for live data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: ./.github/actions/live-data
+        with:
+          url: ${{ vars.BACKEND_URL || 'https://backend.invalid' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: out
+      - name: Test
+        env:
+          COLLECTION: ${{ matrix.collection }}
+          # The code can be from a pull request, and must not get at the credentials of this job.
+          RUN_SERVICES_AS: nobody
+        run: node ops/test-collection.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.collection }}
+          path: out/results
+          overwrite: true
+          retention-days: 7
+
+  report:
+    name: Report
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-plan
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: results-*
+          path: out/results
+      - run: node ops/test-report.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report
+          path: out/report
+          overwrite: true

@@ -1,0 +1,16 @@
+{
+  "name": "custom-ui-test",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "workspaces": ["plugin"],
+  "scripts": {
+    "test": "node --test \"ops/*.test.ts\" \"shared/*.test.ts\" \"tests/*.test.ts\"",
+    "typecheck": "tsc -p .",
+    "shop-tests": "node tests/local.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "5.9"
+  }
+}

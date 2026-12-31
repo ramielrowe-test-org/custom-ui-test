@@ -1,0 +1,25 @@
+# Notes for agents
+
+This file is for what agents need to know. `CLAUDE.md` only points to it. The README is for people. It assumes that they
+know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-dashes.
+
+- This repo is public. Anyone can comment and open pull requests.
+- Run `npm run typecheck`, `npm test` and `npm run shop-tests` in the session. CI runs on `main`, and on a pull request only
+  with the label `run-ci`. Add that only when someone asks.
+- `shared` is used by the workflows and by the plugin. So it may use neither Node nor the browser.
+- `decide` in `shared/deployments.ts` has all rules about who may deploy what. The workflow obeys it, and the plugin shows its
+  answer before someone starts a deployment.
+- The state of an environment is in GitHub's deployments and nowhere else. `payload` is a `Release`. Change its form
+  only so that `readRelease` still reads the older ones, because they never expire.
+- The jobs use `environment` with `deployment: false`, because GitHub's own deployment would name the commit of `main`.
+- Only `plan` in `deploy.yml` decides. It runs inside the concurrency group of the environment, so nothing changes until the jobs
+  are done. `deploy.ts start` checks again, because someone can run a failed job again much later.
+- Scripts and rules always come from `main`. Code of a pull request is checked out only as `source`, and jobs with a token
+  that can write never run it. Only the jobs of `test-suite` run it, as the user `nobody`, so that it cannot read the credentials
+  of the job. Keep it so, because the job can get tokens for live data.
+- `requested_by`, `comment_id` and `on_behalf_of` are for `ops/pull-request.ts`. `requested_by` counts only when a workflow of this repo
+  started the run.
+- The names of runs are read by `readRunTitle`. Change both together.
+- Add a test of the shop to a file in `tests/collections`. Its ID is its place in the list, so add it at the end.
+- `approvals.yml`, `gate-rules.json` and the workflows that the README lists under "Other workflows" belong to tries on the real
+  GitHub. Leave them alone.
