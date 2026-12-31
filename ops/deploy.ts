@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { oneOf, text } from "../shared/checks.ts";
 import { ENVIRONMENTS } from "../shared/config.ts";
-import { nameOf, ownersOf, type PlannedTarget, type Release, readPlan, releaseOf, sameSource } from "../shared/deployments.ts";
+import { nameOf, type PlannedTarget, type Release, readPlan, releaseOf, whyOutdated } from "../shared/deployments.ts";
 import { type Api, complain, connect, env, readRunning, requester, runUrl, setOutput } from "./github.ts";
 
 const environment = oneOf(env("ENVIRONMENT"), ENVIRONMENTS, "environment");
@@ -39,18 +39,10 @@ async function setStatus(api: Api, id: string | number, state: string, descripti
 
 /** Someone can run a failed job again much later, and then the plan does not run again. */
 async function outdated(api: Api): Promise<string | null> {
-  const running = await readRunning(api, environment);
-  if ((running[service]?.deploymentId ?? null) !== (target.from?.deploymentId ?? null)) {
-    return `Another deployment of ${service} came first`;
-  }
-  const { source } = target;
-  if (source.type === "main") return null;
-  const { state } = await api("GET", `/pulls/${source.number}`);
-  if (state !== "open") return `${nameOf(source)} is closed`;
-  // This run replaces these services too, but maybe not yet.
-  for (const each of readTargets(JSON.parse(env("TARGETS")))) delete running[each.service];
-  const other = ownersOf(running).find((owner) => !sameSource(owner, source));
-  return other ? `${nameOf(other)} has ${environment} now` : null;
+  const reason = whyOutdated(target, readTargets(JSON.parse(env("TARGETS"))), await readRunning(api, environment));
+  if (reason || target.source.type === "main") return reason;
+  const { state } = await api("GET", `/pulls/${target.source.number}`);
+  return state === "open" ? null : `${nameOf(target.source)} is closed`;
 }
 
 async function start() {

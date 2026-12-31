@@ -54,7 +54,10 @@ export async function start(
       ? ["sudo", "-n", "-u", runAs, "env", "-i", ...Object.entries(env).map(([name, value]) => `${name}=${value}`), process.execPath]
       : [process.execPath];
     const [program = "", ...options] = [...command, join(folder, "server.js")];
-    return [spawn(program, options, { env, cwd: "/", stdio: ["ignore", "inherit", "inherit"] })];
+    const child = spawn(program, options, { env, cwd: "/", stdio: ["ignore", "inherit", "inherit"] });
+    // If it did not start, the tests say so. And only root can stop what runs as another user.
+    child.on("error", (error) => console.log(`The ${service}: ${error.message}`));
+    return [child];
   });
   const stop = () => {
     for (const child of children) child.kill("SIGKILL");

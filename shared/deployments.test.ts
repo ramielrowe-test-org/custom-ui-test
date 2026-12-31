@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SERVICES, type Service } from "./config.ts";
-import { decide, ownerOf, ownersOf, readPlan, readRunTitle, type Release, releaseOf, type Request, type Running, type Source } from "./deployments.ts";
+import { decide, ownerOf, ownersOf, type PlannedTarget, readPlan, readRunTitle, type Release, releaseOf, type Request, type Running, type Source, whyOutdated } from "./deployments.ts";
 
 const MAIN: Source = { type: "main" };
 const pr = (number: number): Source => ({ type: "pull_request", number, title: `Change ${number}`, branch: `b${number}` });
@@ -72,6 +72,32 @@ test("a takeover that worked only in part can go on from either side", () => {
   const latest = { ...now, worker: { ...release("worker", pr(2)), deploymentId: 9 } };
   assert.equal(ownerOf(latest)?.number, 2);
   assert.deepEqual(ownersOf(latest).map(({ number }) => number), [2, 1]);
+});
+
+test("a job that runs again does not get in the way of others", () => {
+  const deployed = (service: Service, source: Source, deploymentId: number) => ({ ...release(service, source), deploymentId });
+  const plan = (service: Service, source: Source, from: number): PlannedTarget => ({
+    service,
+    sha: "new",
+    source,
+    why: "requested",
+    version: "1",
+    message: "",
+    from: { deploymentId: from, sha: "old", version: "1", source: MAIN },
+  });
+  const targets = [plan("frontend", pr(1), 1), plan("worker", pr(1), 2)] as const;
+  const worker = targets[1];
+  const before = { frontend: deployed("frontend", MAIN, 1), worker: deployed("worker", MAIN, 2) };
+  assert.equal(whyOutdated(worker, targets, before), null);
+  // The other job of the same run was faster.
+  assert.equal(whyOutdated(worker, targets, { ...before, frontend: deployed("frontend", pr(1), 3) }), null);
+  assert.match(String(whyOutdated(worker, targets, { ...before, frontend: deployed("frontend", pr(2), 4) })), /PR #2 has/);
+  assert.match(String(whyOutdated(worker, targets, { ...before, backend: deployed("backend", pr(2), 4) })), /PR #2 has/);
+  assert.match(String(whyOutdated(worker, targets, { ...before, worker: deployed("worker", MAIN, 5) })), /came first/);
+  // While a pull request takes over, the services of the other one are still there.
+  const takeover = [plan("frontend", pr(2), 6), plan("worker", MAIN, 7)] as const;
+  const old = { frontend: deployed("frontend", pr(1), 6), worker: deployed("worker", pr(1), 7) };
+  assert.equal(whyOutdated(takeover[0], takeover, old), null);
 });
 
 test("one service can go back to main while the pull request keeps the others", () => {

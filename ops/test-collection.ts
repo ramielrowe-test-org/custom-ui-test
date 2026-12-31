@@ -50,7 +50,6 @@ function report(progress: Progress) {
 
 const { addresses, stop } = await start(folders, { runAs: process.env.RUN_SERVICES_AS });
 const results = await run(id, addresses, options, report);
-stop();
 await sending;
 
 mkdirSync("out/results", { recursive: true });
@@ -58,5 +57,6 @@ writeFileSync(`out/results/${id}.json`, JSON.stringify(results));
 for (const { title, status, milliseconds, error } of results.summary.tests) {
   console.log(`${status.padEnd(7)} ${title} (${milliseconds} ms)${error ? `\n        ${error}` : ""}`);
 }
+stop();
 // Without waiting for the services. Those of another user cannot be stopped from here, and end with the job.
 process.exit(results.summary.tests.some(({ status }) => status === "failed") ? 1 : 0);

@@ -144,6 +144,22 @@ export function decide(request: Request): Decision {
   return { ok: true, targets, owner: ownerOf(after) };
 }
 
+/** Says why a part of a plan must not be carried out any more, if something else was deployed since the plan. */
+export function whyOutdated(
+  target: PlannedTarget,
+  targets: readonly PlannedTarget[],
+  running: Running<Release & { deploymentId: number }>,
+): string | null {
+  const isAsPlanned = ({ service, from }: PlannedTarget) => running[service]?.deploymentId === from?.deploymentId;
+  if (!isAsPlanned(target)) return `Another deployment of ${target.service} came first`;
+  if (target.source.type === "main") return null;
+  const rest = { ...running };
+  // The plan replaces these too, but maybe not yet.
+  for (const each of targets) if (isAsPlanned(each)) delete rest[each.service];
+  const other = ownersOf(rest).find((owner) => !sameSource(owner, target.source));
+  return other ? `${nameOf(other)} has the environment now` : null;
+}
+
 /** What the workflow `deploy` writes about a run, in the artifact `deployment`. */
 export interface Plan {
   environment: EnvironmentName;
