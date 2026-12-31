@@ -24,6 +24,7 @@ A few rules keep it clear what is on staging:
 - **One pull request at a time has staging.** It keeps it until `/return staging`. Another one can take it over
   with `/deploy staging --take-over`. Services that still run code of the first one then go back to `main`.
 - **Closing or merging** the pull request that has staging returns staging to `main`.
+  GitHub does not report this while there is a merge conflict. Write `/return staging` yourself in that case.
 - **Production takes only commits on `main`.** Start those deployments in the app, or with the workflow `deploy`.
 - **Pull requests from forks** cannot be deployed.
 
