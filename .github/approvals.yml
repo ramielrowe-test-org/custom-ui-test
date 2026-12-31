@@ -1,0 +1,7 @@
+# Rules for approvals in GitHub Custom UI.
+environments:
+  test-production:
+    workflow: approved-deploy.yml
+    approvers: [test-approvers]
+    # So that one person alone can try it. A real environment should leave this out.
+    allow-self-approval: true

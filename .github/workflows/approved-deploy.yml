@@ -1,0 +1,45 @@
+name: approved-deploy
+
+# GitHub Custom UI starts this after an approval. Started by hand or run again, it should stop at the check.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: test-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: test-production
+    steps:
+      # Gets the folder with the check.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check approval
+        id: approval
+        uses: ./.github/actions/check-approval
+        with:
+          # The address of the tunnel, which is another one after each start.
+          url: ${{ vars.BACKEND_URL }}
+
+      # Gets the commit that was approved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.approval.outputs.sha }}
+          persist-credentials: false
+
+      - name: Pretend to deploy
+        env:
+          APPROVED_SHA: ${{ steps.approval.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          echo "Deploying $APPROVED_SHA"
