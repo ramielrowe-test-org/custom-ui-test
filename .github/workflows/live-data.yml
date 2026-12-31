@@ -1,0 +1,46 @@
+name: live-data
+
+# Publishes made-up test counts while it runs, so that GitHub Custom UI can show them. The variable BACKEND_URL has
+# to be the address of the tunnel. Without a server there, the jobs still succeed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The backend relies on this. Shows only the IDs, and no part of the token.
+      - name: Compare the job in GitHub's token with the job context
+        env:
+          JOB_ID: ${{ job.check_run_id }}
+        run: |
+          set -euo pipefail
+          token=$(curl -sSf --get --data-urlencode "audience=nobody" -H @- "$ACTIONS_ID_TOKEN_REQUEST_URL" \
+            <<<"Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" | jq -er .value)
+          echo "::add-mask::$token"
+          jq -Rr --arg job "$JOB_ID" 'split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson
+            | "In the token: \(.check_run_id), in the job context: \($job), attempt \(.run_attempt), \(.exp - .iat) seconds"' <<<"$token"
+
+      - uses: ./.github/actions/live-data
+        with:
+          url: ${{ vars.BACKEND_URL || 'https://backend.invalid' }}
+
+      - name: Pretend to test
+        run: |
+          set -euo pipefail
+          for passed in {5..50..5}; do
+            live-data set tests "{\"passed\": $passed, \"failed\": 0}"
+            sleep 2
+          done
