@@ -1,6 +1,6 @@
 // Runs one collection against services that it starts, and gives the results.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { CollectionId, Service } from "../shared/config.ts";
@@ -55,12 +55,16 @@ export async function start(
       : [process.execPath];
     const [program = "", ...options] = [...command, join(folder, "server.js")];
     const child = spawn(program, options, { env, cwd: "/", stdio: ["ignore", "inherit", "inherit"] });
-    // If it did not start, the tests say so. And only root can stop what runs as another user.
+    // If it did not start, the tests say so.
     child.on("error", (error) => console.log(`The ${service}: ${error.message}`));
     return [child];
   });
   const stop = () => {
-    for (const child of children) child.kill("SIGKILL");
+    for (const child of children) {
+      // `sudo` runs as root, so only root can stop it. The service is the child of `sudo`.
+      if (runAs) spawnSync("sudo", ["-n", "pkill", "-KILL", "-P", String(child.pid)]);
+      else child.kill("SIGKILL");
+    }
   };
   // A service that does not start is a result too, so the tests run anyway.
   const isUp = (address: string) => fetch(`${address}/health`).then(({ ok }) => ok, () => false);
