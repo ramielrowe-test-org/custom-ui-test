@@ -127,7 +127,7 @@ function Deployment({ run, environment, what }: NamedRun) {
               ? "This deployment ended before it had a plan. The logs say why."
               : run.state === "running"
                 ? "Working out what goes where…"
-                : `Waiting for ${environment} to be free.`}
+                : "Waiting to start…"}
           </p>
         )
       )}
@@ -193,6 +193,9 @@ function TargetCard({
   const isActive = run.state !== "completed" && job?.state !== "completed";
   const step = job?.steps.find(({ state }) => state === "running");
   const failed = job?.steps.find(({ conclusion }) => conclusion === "failure");
+  // The last step makes the version live, so it can fail afterwards.
+  const isUnsure = failed?.name === "Record the result";
+  const isLive = job?.conclusion === "success";
   const done = job?.steps.filter(({ state }) => state === "completed").length ?? 0;
   return (
     <Card aria-label={SERVICE_TITLES[service]} className="flex flex-col gap-3">
@@ -214,7 +217,8 @@ function TargetCard({
       </p>
       {why === "returned" && (
         <p className="m-0 text-muted text-sm">
-          Went back to main, because its pull request lost {plan.environment}.
+          {isLive ? "Went" : isActive ? "Goes" : "Should have gone"} back to main, because its pull request
+          lost {plan.environment}.
         </p>
       )}
       {isActive && job && (
@@ -232,9 +236,12 @@ function TargetCard({
         </div>
       )}
       {failed && (
-        <p className="m-0 text-danger">Failed at “{failed.name}”. The earlier version is still live.</p>
+        <p className="m-0 text-danger">
+          Failed at “{failed.name}”.{" "}
+          {isUnsure ? `See ${plan.environment} for what is live.` : from && `${from.version} stayed live.`}
+        </p>
       )}
-      {from && !isActive && from.sha !== sha && (
+      {from && isLive && from.sha !== sha && (
         <p className="mt-auto mb-0 text-muted text-sm">
           Before: {from.version} from {nameOf(from.source)}
           {from.source.type === "main" && (

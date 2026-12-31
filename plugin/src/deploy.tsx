@@ -23,14 +23,24 @@ import {
   type Service,
   TAKES_PULL_REQUESTS,
 } from "../../shared/config.ts";
-import { type Decision, decide, nameOf, type Running, type Source } from "../../shared/deployments.ts";
+import {
+  type Decision,
+  decide,
+  nameOf,
+  ownerOf,
+  type PullRequestSource,
+  type Running,
+  type Source,
+} from "../../shared/deployments.ts";
 import {
   type Commit,
   type Deployed,
+  MOST_LISTED,
   type PullRequest,
   TITLES,
   useCommits,
   useEnvironment,
+  usePullRequest,
   usePullRequests,
   useShop,
   useWhyNot,
@@ -45,7 +55,8 @@ const filters = defineFilters({
   commit: param.text(),
   /** Separated by commas. All of them without this. */
   services: param.text(),
-  takeOver: param.flag(),
+  /** The pull request that may lose the environment. If another one gets it meanwhile, the form asks again. */
+  takeOver: param.number(),
 });
 
 function DeployPage({ environment }: { environment: EnvironmentName }) {
@@ -100,7 +111,10 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
     change({ services: services.length === SERVICES.length ? undefined : services.join(",") || "none" });
 
   const newest = commits.data?.[0];
-  const pull = pulls.data?.find(({ number, isFork }) => number === chosen.pull && !isFork);
+  const linked = usePullRequest(shop, chosen.pull);
+  const listed = pulls.data?.find(({ number }) => number === chosen.pull);
+  const found = listed ?? (linked.data?.isOpen ? linked.data : undefined);
+  const pull = found && !found.isFork ? found : undefined;
   const target: { source: Source; sha: string; message: string } | undefined =
     from === "main"
       ? newest && { source: { type: "main" }, sha: newest.sha, message: newest.message }
@@ -133,7 +147,9 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
       takeOver,
     });
   const isTaken = ask(false)?.ok === false && ask(true)?.ok === true;
-  const decision = ask(chosen.takeOver);
+  const owner = ownerOf(running);
+  const mayTakeOver = isTaken && owner !== null && chosen.takeOver === owner.number;
+  const decision = ask(mayTakeOver);
   // Shows what would happen, also before the person agrees to take the environment over.
   const preview = ask(true);
 
@@ -149,7 +165,7 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
         pull_request: target.source.type === "pull_request" ? String(target.source.number) : "",
         // What the person saw here, even if someone pushes in the meantime.
         commit: target.sha,
-        take_over: chosen.takeOver,
+        take_over: mayTakeOver,
         note: note.trim(),
       },
     });
@@ -159,7 +175,15 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
   const isBlocked = !decision?.ok || start.isRunning || start.isSwitchedOff || whyNot.data !== null;
   const count = preview?.ok ? preview.targets.length : 0;
   const what = `${count} ${count === 1 ? "service" : "services"}`;
-  const action = count === 0 ? "Deploy" : `Deploy ${what}`;
+  const action = start.isRunning ? "Starting…" : count === 0 ? "Deploy" : `Deploy ${what}`;
+  const summary =
+    !target || !decision
+      ? "Nothing to deploy yet"
+      : decision.ok
+        ? `${what} on ${environment}`
+        : isTaken && owner
+          ? `PR #${owner.number} has ${environment}. Agree to take it over first.`
+          : `${decision.reason}.`;
   return (
     <form
       onSubmit={(event) => {
@@ -206,8 +230,14 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
         {from === "pull" && (
           <>
             <Problem error={pulls.error} retry={pulls.refetch} />
+            <Problem error={linked.error} retry={linked.refetch} />
+            {linked.data?.isOpen === false && (
+              <p className="mt-4 mb-0 text-attention">
+                PR #{linked.data.number} is closed. Choose another one.
+              </p>
+            )}
             <PullRequests
-              pulls={pulls.data}
+              pulls={pulls.data && found && !listed ? [found, ...pulls.data] : pulls.data}
               running={running}
               chosen={pull?.number}
               onChoose={(pull) => change({ pull })}
@@ -262,10 +292,13 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
             mainMessage={newest.message}
           />
         )}
-        {isTaken && decision && (
+        {isTaken && owner && (
           <Notice>
-            <Checkbox checked={chosen.takeOver} onChange={() => change({ takeOver: !chosen.takeOver })}>
-              <TakeOverText environment={environment} running={running} source={target?.source} />
+            <Checkbox
+              checked={mayTakeOver}
+              onChange={() => change({ takeOver: mayTakeOver ? undefined : owner.number })}
+            >
+              <TakeOverText environment={environment} owner={owner} source={target?.source} />
             </Checkbox>
           </Notice>
         )}
@@ -275,12 +308,12 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
       </Section>
 
       <Problem error={start.error} />
-      <Submit summary={preview?.ok ? `${what} on ${environment}` : "Nothing to deploy yet"}>
+      <Submit summary={summary}>
         {environment === "production" ? (
           <Confirm action={action} question="Deploy to production?" disabled={isBlocked} onConfirm={deploy} />
         ) : (
           <Button type="submit" variant="primary" disabled={isBlocked}>
-            {start.isRunning ? "Starting…" : action}
+            {action}
           </Button>
         )}
       </Submit>
@@ -296,17 +329,13 @@ const CommitText = ({ commit }: { commit: Commit }) => (
 
 function TakeOverText({
   environment,
-  running,
+  owner,
   source,
 }: {
   environment: EnvironmentName;
-  running: Running<Deployed>;
+  owner: PullRequestSource;
   source: Source | undefined;
 }) {
-  const owner = Object.values(running)
-    .map(({ source }) => source)
-    .find((source) => source.type === "pull_request");
-  if (owner?.type !== "pull_request") return null;
   const name = `PR #${owner.number} “${owner.title}”`;
   return source?.type === "main" ? (
     <span>
@@ -387,6 +416,13 @@ const Side = ({
 
 const LIST = "mt-4 grid max-h-96 gap-2 overflow-y-auto";
 
+const Limit = ({ count, what }: { count: number; what: string }) =>
+  count >= MOST_LISTED && (
+    <p className="mt-2 mb-0 text-muted text-sm">
+      Only the {MOST_LISTED} {what} are listed.
+    </p>
+  );
+
 function PullRequests({
   pulls,
   running,
@@ -403,32 +439,36 @@ function PullRequests({
   const isLive = (number: number) =>
     Object.values(running).some(({ source }) => source.type === "pull_request" && source.number === number);
   return (
-    <div className={LIST}>
-      {pulls.map(({ number, title, branch, sha, author, updatedAt, isFork, isDraft }) => (
-        <Choice
-          key={number}
-          type="radio"
-          name="pull"
-          checked={number === chosen}
-          disabled={isFork}
-          onChange={() => onChoose(number)}
-          title={
-            <>
-              #{number} {title} {isDraft && <Tag>Draft</Tag>} {isLive(number) && <Tag strong>On staging</Tag>}
-            </>
-          }
-        >
-          {isFork ? (
-            "From a fork, so it cannot be deployed"
-          ) : (
-            <>
-              <code>{sha.slice(0, 7)}</code> on {branch}
-            </>
-          )}{" "}
-          · by {author} · updated <TimeAgo at={updatedAt} />
-        </Choice>
-      ))}
-    </div>
+    <>
+      <div className={LIST}>
+        {pulls.map(({ number, title, branch, sha, author, updatedAt, isFork, isDraft }) => (
+          <Choice
+            key={number}
+            type="radio"
+            name="pull"
+            checked={number === chosen}
+            disabled={isFork}
+            onChange={() => onChoose(number)}
+            title={
+              <>
+                #{number} {title} {isDraft && <Tag>Draft</Tag>}{" "}
+                {isLive(number) && <Tag strong>On staging</Tag>}
+              </>
+            }
+          >
+            {isFork ? (
+              "From a fork, so it cannot be deployed"
+            ) : (
+              <>
+                <code>{sha.slice(0, 7)}</code> on {branch}
+              </>
+            )}{" "}
+            · by {author} · updated <TimeAgo at={updatedAt} />
+          </Choice>
+        ))}
+      </div>
+      <Limit count={pulls.length} what="pull requests that changed last" />
+    </>
   );
 }
 
@@ -449,32 +489,35 @@ function Commits({
       .filter(({ sha }) => sha === commit.sha)
       .map(({ service }) => SERVICE_TITLES[service]);
   return (
-    <div className={LIST}>
-      {chosen && !commits.some(({ sha }) => sha === chosen) && (
-        <Choice
-          type="radio"
-          name="commit"
-          checked
-          onChange={() => {}}
-          title={<code>{chosen.slice(0, 7)}</code>}
-        >
-          From the link that you followed
-        </Choice>
-      )}
-      {commits.map((commit) => (
-        <Choice
-          key={commit.sha}
-          type="radio"
-          name="commit"
-          checked={commit.sha === chosen}
-          onChange={() => onChoose(commit.sha)}
-          title={commit.message}
-        >
-          <code>{commit.sha.slice(0, 7)}</code> · by {commit.author} · <TimeAgo at={commit.at} />
-          {live(commit).length > 0 && ` · live: ${live(commit).join(", ")}`}
-        </Choice>
-      ))}
-    </div>
+    <>
+      <div className={LIST}>
+        {chosen && !commits.some(({ sha }) => sha === chosen) && (
+          <Choice
+            type="radio"
+            name="commit"
+            checked
+            onChange={() => {}}
+            title={<code>{chosen.slice(0, 7)}</code>}
+          >
+            From the link that you followed
+          </Choice>
+        )}
+        {commits.map((commit) => (
+          <Choice
+            key={commit.sha}
+            type="radio"
+            name="commit"
+            checked={commit.sha === chosen}
+            onChange={() => onChoose(commit.sha)}
+            title={commit.message}
+          >
+            <code>{commit.sha.slice(0, 7)}</code> · by {commit.author} · <TimeAgo at={commit.at} />
+            {live(commit).length > 0 && ` · live: ${live(commit).join(", ")}`}
+          </Choice>
+        ))}
+      </div>
+      <Limit count={commits.length} what="latest versions" />
+    </>
   );
 }
 

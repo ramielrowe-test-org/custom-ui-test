@@ -5,7 +5,10 @@ cd "$(dirname "$0")"
 
 # The key belongs to the saved data. With another one, the app has to be registered again.
 if ! grep -qs '^ENCRYPTION_KEY=.' .env; then
-  (umask 077 && echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >>.env)
+  if [[ -s .env && -n $(tail -c 1 .env) ]]; then echo >>.env; fi
+  touch .env
+  chmod 600 .env
+  echo "ENCRYPTION_KEY=$(openssl rand -base64 32)" >>.env
 fi
 
 docker compose build --pull app

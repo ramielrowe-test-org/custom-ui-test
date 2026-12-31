@@ -38,7 +38,7 @@ function Environment({ environment }: { environment: EnvironmentName }) {
         <Notice>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Owner running={running} environment={environment} />
-            <ButtonLink to={`/deploy/${environment}`} search={{ takeOver: "true" }}>
+            <ButtonLink to={`/deploy/${environment}`} search={{ takeOver: String(owner.number) }}>
               Return to main
             </ButtonLink>
           </div>

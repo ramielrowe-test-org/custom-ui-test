@@ -33,6 +33,8 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
   in it, check with `node packages/shell/build-ui.ts --check-types ../custom-ui-test`. The build of the image does it too.
 - The form for deployments asks `decide`, and sends the commit that the person saw. The workflow has the last word.
 - `shared/catalog.json` lists the tests for the form. After a change to them, run `npm run catalog`.
+- Anyone can choose the name of a run with a pull request. So `describeRun` counts only runs of `workflow_dispatch`, and a page
+  for one run also checks the workflow.
 - Right after its start, a run has the name of its workflow. So a page for one run goes through `LoadRun`.
 - Titles of pull requests, notes and artifacts can hold anything. Show them only as text.
 - `start.sh` and `compose.yaml` are for a person's own machine. Only the addresses in `only-public` can be reached through the tunnel.

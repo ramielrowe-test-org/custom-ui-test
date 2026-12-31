@@ -70,6 +70,10 @@ function Form({
   const shop = useShop();
   const [options, change] = useFilters(filters);
   const [note, setNote] = useState("");
+  // The address follows these. If it held them, the cursor would jump, and a number could not be half typed.
+  const [match, setMatch] = useState(options.match);
+  const [limitText, setLimitText] = useState(String(options.limit));
+  const limit = Number(limitText);
   const live = useEnvironment(environment);
   const whyNot = useWhyNot(workflowId, branch);
   const start = useStartWorkflow();
@@ -82,11 +86,10 @@ function Form({
   const setCollections = (ids: string[]) =>
     change({ collections: ids.length === COLLECTIONS.length ? undefined : ids.join(",") || "none" });
   const fits = ({ title, critical }: { title: string; critical: boolean }) =>
-    (options.level === "full" || critical) &&
-    title.toLowerCase().includes(options.match.trim().toLowerCase());
+    (options.level === "full" || critical) && title.toLowerCase().includes(match.trim().toLowerCase());
   const tests = catalog.filter((test) => chosen.some((id) => id === test.collection) && fits(test));
   const hasSpeed = chosen.includes("speed");
-  const isGoodLimit = Number.isInteger(options.limit) && options.limit >= 1 && options.limit <= 10_000;
+  const isGoodLimit = limitText.trim() !== "" && Number.isInteger(limit) && limit >= 1 && limit <= 10_000;
   const retries = Math.min(Math.max(Math.trunc(options.retries), 0), MAX_RETRIES);
   const isEmpty = live.running !== undefined && Object.keys(live.running).length === 0;
   const isBlocked =
@@ -106,9 +109,9 @@ function Form({
         environment,
         collections: chosen.length === COLLECTIONS.length ? "all" : chosen.join(","),
         level: options.level,
-        match: options.match.trim(),
+        match: match.trim(),
         retries,
-        time_limit: isGoodLimit ? options.limit : DEFAULT_TIME_LIMIT,
+        time_limit: isGoodLimit ? limit : DEFAULT_TIME_LIMIT,
         note: note.trim(),
       },
     });
@@ -184,10 +187,15 @@ function Form({
           <Field label="Only tests with this in their name">
             <Input
               type="search"
-              value={options.match}
+              value={match}
               maxLength={100}
               placeholder="such as shipping"
-              onChange={({ target }) => change({ match: target.value })}
+              onChange={({ target }) => {
+                setMatch(target.value);
+                change({ match: target.value });
+              }}
+              // It looks like a search, so Enter must not start the tests.
+              onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
             />
           </Field>
         </div>
@@ -229,8 +237,12 @@ function Form({
                 min={1}
                 max={10_000}
                 step={1}
-                value={Number.isNaN(options.limit) ? "" : options.limit}
-                onChange={({ target }) => change({ limit: target.valueAsNumber })}
+                value={limitText}
+                onChange={({ target }) => {
+                  setLimitText(target.value);
+                  const limit = target.valueAsNumber;
+                  if (Number.isInteger(limit) && limit >= 1 && limit <= 10_000) change({ limit });
+                }}
               />
             </Field>
           )}
@@ -245,7 +257,9 @@ function Form({
         summary={
           tests.length === 0
             ? "No test fits these options"
-            : `${tests.length === 1 ? "1 test" : `${tests.length} tests`} against ${environment}`
+            : hasSpeed && !isGoodLimit
+              ? "The slowest answer has to be from 1 to 10,000 milliseconds"
+              : `${tests.length === 1 ? "1 test" : `${tests.length} tests`} against ${environment}`
         }
       >
         <Button type="submit" variant="primary" disabled={isBlocked}>

@@ -40,7 +40,7 @@ import {
   type TestSummary,
   type Totals,
 } from "../../shared/report.ts";
-import { LoadRun } from "./activity.tsx";
+import { isFromBefore, LoadRun } from "./activity.tsx";
 import { type NamedRun, TITLES, useEnvironment } from "./data.ts";
 import { CancelRun, LogsLink } from "./deployment.tsx";
 import { Segments } from "./form.tsx";
@@ -81,7 +81,8 @@ function ReportOf({ run, environment }: NamedRun) {
   });
   const isRunning = run.state !== "completed";
   // While a run goes on again, the report is from the attempt before.
-  const data = isRunning ? undefined : report.data;
+  const isOld = report.data && isFromBefore(report.data, run);
+  const data = isRunning || isOld ? undefined : report.data;
   return (
     <>
       <p className="mb-1 text-muted text-sm">
@@ -111,8 +112,10 @@ function ReportOf({ run, environment }: NamedRun) {
       {isRunning && <Running run={run} />}
       {!isRunning && <Problem error={report.error} retry={report.refetch} />}
       {!isRunning && report.isLoading && <Loading />}
-      {!isRunning && report.data === null && (
-        <p className="text-muted">This run has no report. The logs say why.</p>
+      {!isRunning && (report.data === null || isOld) && (
+        <p className="text-muted">
+          {run.attempt > 1 ? "This attempt" : "This run"} has no report. The logs say why.
+        </p>
       )}
       {data && <Results run={run} report={data} />}
     </>

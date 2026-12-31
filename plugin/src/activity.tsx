@@ -9,6 +9,7 @@ import {
   PersonName,
   Problem,
   Row,
+  type Run,
   RunStatus,
   Status,
   Table,
@@ -20,12 +21,16 @@ import {
 } from "@github-custom-ui/sdk";
 import { type ReactNode, useState } from "react";
 import type { EnvironmentName } from "../../shared/config.ts";
-import { count, readProgress, readReport } from "../../shared/report.ts";
+import { count, type Report, readProgress, readReport } from "../../shared/report.ts";
 import { describeRun, type Kind, type NamedRun, TITLES, useNamedRuns, useShop, useWorkflow } from "./data.ts";
 import { Progress } from "./parts.tsx";
 
 export const pageOf = (kind: Kind, runId: number) =>
   `/${kind === "deploy" ? "deployments" : "reports"}/${runId}`;
+
+/** When only some jobs run again and then stop, the run still has the report of the attempt before. */
+export const isFromBefore = (report: Report, { startedAt }: Run) =>
+  startedAt !== null && Date.parse(report.finishedAt) < Date.parse(startedAt);
 
 /** How many tests passed, or how far they are. */
 export function TestResult({ run }: { run: NamedRun["run"] }) {
@@ -49,7 +54,8 @@ export function TestResult({ run }: { run: NamedRun["run"] }) {
       </span>
     );
   }
-  if (!report.data) return <RunStatus state={run.state} conclusion={run.conclusion} />;
+  if (!report.data || isFromBefore(report.data, run))
+    return <RunStatus state={run.state} conclusion={run.conclusion} />;
   const { all, failed, flaky } = count(report.data.collections);
   if (failed) return <Status tone="danger">{`${failed} of ${all} failed`}</Status>;
   if (run.conclusion !== "success") return <Status tone="danger">Incomplete</Status>;
@@ -103,8 +109,10 @@ function KnownRunList({
   return (
     <>
       <Problem error={runs.error} retry={runs.refetch} />
-      {runs.isLoading && <Loading />}
-      {runs.data?.length === 0 && !runs.hasMore && <p className="text-muted">{empty}</p>}
+      {(runs.isLoading || (runs.data?.length === 0 && runs.isSearching)) && <Loading />}
+      {runs.data?.length === 0 && !runs.isSearching && (
+        <p className="text-muted">{runs.hasMore ? "There are no recent ones." : empty}</p>
+      )}
       {shown && shown.length > 0 && (
         <Table columns={columns}>
           {shown.map(({ run, what, details, environment: name }) => (
@@ -187,8 +195,9 @@ export function LatestTests({ environment }: { environment: EnvironmentName }) {
 function LatestTestsOf({ environment, workflowId }: { environment: EnvironmentName; workflowId: number }) {
   const runs = useNamedRuns(workflowId, environment);
   const latest = runs.data?.find(({ run }) => run.state === "completed");
-  if (!runs.data) return null;
-  if (!latest) return <span className="text-muted">Not tested yet</span>;
+  if (!runs.data || (!latest && runs.isSearching)) return null;
+  if (!latest)
+    return <span className="text-muted">{runs.hasMore ? "Not tested recently" : "Not tested yet"}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2">
       <Link to={pageOf("test", latest.run.id)} className="text-inherit no-underline hover:underline">
@@ -205,7 +214,8 @@ function LatestTestsOf({ environment, workflowId }: { environment: EnvironmentNa
 export function RunLink({ run }: { run: NamedRun["run"] }) {
   const shop = useShop();
   const named = describeRun(run);
-  if (!named || run.repo.name !== shop.name) return null;
+  const workflow = useWorkflow(named?.kind ?? "deploy");
+  if (!named || run.repo.name !== shop.name || run.workflowId !== workflow.data?.id) return null;
   return (
     <Link to={pageOf(named.kind, run.id)}>
       {named.kind === "deploy" ? "Show the deployment" : "Show the report"}
@@ -225,16 +235,17 @@ export function LoadRun({
 }) {
   const run = useRun(useShop(), runId);
   const workflow = useWorkflow(kind);
-  const named = run.data && describeRun(run.data);
+  const isOurs = run.data !== undefined && run.data.workflowId === workflow.data?.id;
+  const named = run.data && isOurs ? describeRun(run.data) : null;
   // For a moment after the start, GitHub gives the run the name of its workflow.
-  const isNew =
-    named === null && run.data?.state !== "completed" && run.data?.workflowId === workflow.data?.id;
+  const isNew = isOurs && named === null && run.data?.state !== "completed";
   useRepeat(isNew, 2_000, run.refetch);
   return (
     <Load from={run}>
       {() => {
         if (named?.kind === kind) return children(named);
         if (isNew || workflow.isLoading) return <Loading />;
+        if (workflow.error) return <Problem error={workflow.error} retry={workflow.refetch} />;
         return (
           <Alert>
             {kind === "deploy" ? "This run is no deployment" : "This run is no test run"} of the shop.
