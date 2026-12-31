@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { SERVICES, type Service } from "./config.ts";
+import { decide, ownerOf, readPlan, readRunTitle, type Release, releaseOf, type Request, type Running, type Source } from "./deployments.ts";
+
+const MAIN: Source = { type: "main" };
+const pr = (number: number): Source => ({ type: "pull_request", number, title: `Change ${number}`, branch: `b${number}` });
+
+const release = (service: Service, source: Source): Release => ({
+  service,
+  version: "1.0.0",
+  sha: "a".repeat(40),
+  message: "Change",
+  source,
+  requestedBy: "sam",
+  note: "",
+});
+const running = (frontend: Source, backend: Source, worker: Source): Running => ({
+  frontend: release("frontend", frontend),
+  backend: release("backend", backend),
+  worker: release("worker", worker),
+});
+const ask = (changes: Partial<Request>) =>
+  decide({
+    environment: "staging",
+    services: SERVICES,
+    source: MAIN,
+    sha: "new",
+    mainSha: "main",
+    running: running(MAIN, MAIN, MAIN),
+    onBehalfOf: null,
+    takeOver: false,
+    ...changes,
+  });
+const short = (decision: ReturnType<typeof decide>) =>
+  decision.ok ? decision.targets.map(({ service, sha, source }) => `${service} ${sha} ${source.type === "main" ? "main" : source.number}`) : decision.reason;
+
+test("a pull request gets an environment that nobody has", () => {
+  const decision = ask({ source: pr(1), onBehalfOf: 1, services: ["frontend"] });
+  assert.deepEqual(short(decision), ["frontend new 1"]);
+  assert.equal(decision.ok && decision.owner?.number, 1);
+  assert.equal(ask({ source: pr(1), running: {}, services: ["worker"] }).ok, true);
+});
+
+test("the pull request that has an environment can deploy again and give it back", () => {
+  const now = running(pr(1), pr(1), MAIN);
+  assert.equal(ask({ source: pr(1), onBehalfOf: 1, running: now }).ok, true);
+  const decision = ask({ onBehalfOf: 1, running: now });
+  assert.equal(decision.ok && decision.owner, null);
+});
+
+test("others have to take it over", () => {
+  const now = running(pr(1), pr(1), MAIN);
+  for (const request of [{ source: pr(2), onBehalfOf: 2 }, { onBehalfOf: 2 }, {}]) {
+    const decision = ask({ ...request, running: now });
+    assert.deepEqual(decision, { ok: false, reason: "PR #1 has staging at the moment", takeOverHelps: true });
+  }
+});
+
+test("two pull requests never share an environment", () => {
+  const now = running(pr(1), pr(1), MAIN);
+  const decision = ask({ source: pr(2), onBehalfOf: 2, services: ["frontend"], takeOver: true, running: now });
+  assert.deepEqual(short(decision), ["frontend new 2", "backend main main"]);
+  assert.equal(decision.ok && decision.owner?.number, 2);
+});
+
+test("one service can go back to main while the pull request keeps the others", () => {
+  const decision = ask({ services: ["frontend"], takeOver: true, running: running(pr(1), pr(1), MAIN) });
+  assert.deepEqual(short(decision), ["frontend new main"]);
+  assert.equal(decision.ok && decision.owner?.number, 1);
+});
+
+test("production takes only main", () => {
+  assert.match(String(short(ask({ environment: "production", source: pr(1), onBehalfOf: 1, takeOver: true }))), /Only commits on main/);
+  assert.equal(ask({ environment: "production" }).ok, true);
+  assert.equal(ask({ services: [] }).ok, false);
+});
+
+test("ignores deployments of others", () => {
+  assert.equal(releaseOf(null), null);
+  assert.equal(releaseOf({ service: "database" }), null);
+  assert.equal(releaseOf(release("worker", pr(3)))?.source.type, "pull_request");
+  assert.equal(ownerOf(running(MAIN, MAIN, pr(3)))?.number, 3);
+});
+
+test("a plan survives a file", () => {
+  const plan = {
+    environment: "staging",
+    services: ["frontend"],
+    requestedBy: "sam",
+    note: "",
+    source: pr(1),
+    refused: null,
+    targets: [{ service: "frontend", sha: "a", source: pr(1), why: "requested", version: "1", message: "m", from: null }],
+  };
+  assert.deepEqual(readPlan(JSON.parse(JSON.stringify(plan))), plan);
+  assert.throws(() => readPlan({ ...plan, environment: "moon" }));
+});
+
+test("reads the names of runs", () => {
+  assert.deepEqual(readRunTitle("Deploy PR #12 to staging: frontend,backend"), {
+    kind: "deploy",
+    environment: "staging",
+    what: "PR #12",
+    details: "frontend,backend",
+  });
+  assert.equal(readRunTitle("Test production: smoke")?.environment, "production");
+  assert.equal(readRunTitle("Deploy"), null);
+});

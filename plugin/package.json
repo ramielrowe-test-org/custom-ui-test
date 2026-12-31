@@ -1,0 +1,8 @@
+{
+  "name": "@custom-ui-test/shop",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.tsx",
+  "peerDependencies": { "@github-custom-ui/sdk": "*", "react": "^19.3.1" },
+  "peerDependenciesMeta": { "@github-custom-ui/sdk": { "optional": true }, "react": { "optional": true } }
+}
