@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, test } from "node:test";
+import known from "../shared/catalog.json" with { type: "json" };
 import { COLLECTIONS } from "../shared/config.ts";
 import { readCollection, readDetails } from "../shared/report.ts";
+import { catalog } from "./catalog.ts";
 import { chosen, collections, run } from "./run.ts";
 import type { Addresses } from "./suite.ts";
 
@@ -16,6 +18,11 @@ test("every collection has tests with different names", () => {
     assert.equal(new Set(titles).size, titles.length);
     assert.ok(chosen(id, { level: "critical", match: "" }).length > 0, `${id} has no critical test`);
   }
+});
+
+test("the plugin knows all tests", () => {
+  // If this fails, run `npm run catalog`.
+  assert.deepEqual(known, catalog);
 });
 
 test("the options choose tests", () => {

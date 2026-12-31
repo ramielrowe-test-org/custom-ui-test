@@ -1,0 +1,65 @@
+# Runs GitHub Custom UI with the plugin of this repo on your own machine. Start it with `./start.sh`.
+#
+# GitHub needs a public address for webhooks, and jobs send live data there. So a tunnel from Cloudflare leads to
+# `public`, which passes on nothing but these.
+
+name: custom-ui-shop
+
+services:
+  app:
+    build: .
+    image: custom-ui-shop
+    # The images that it is built from exist only for this one.
+    platform: linux/amd64
+    ports: ["127.0.0.1:4000:4000"]
+    environment:
+      DATABASE_URL: sqlite:///data/custom-ui.db
+      PUBLIC_URL: http://localhost:4000
+      WEBHOOK_URL: ${WEBHOOK_URL:-}
+      GITHUB_ORG: ${GITHUB_ORG:-ramielrowe-test-org}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Start it with ./start.sh}
+    volumes: ["data:/data"]
+    init: true
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    # Port 2000 tells `start.sh` which address the tunnel got.
+    command: tunnel --no-autoupdate --metrics 0.0.0.0:2000 --url http://public:8080
+    ports: ["127.0.0.1:2000:2000"]
+    depends_on: [public]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  public:
+    image: caddy:2.11.9-alpine
+    configs:
+      - { source: only-public, target: /etc/caddy/Caddyfile }
+
+configs:
+  only-public:
+    content: |
+      {
+        admin off
+        auto_https off
+      }
+      :8080 {
+        @public {
+          method POST
+          path /webhooks/github /deploy-check /live-data /live-data/pass
+        }
+        handle @public {
+          reverse_proxy app:4000
+        }
+        handle {
+          respond 404
+        }
+      }
+
+volumes:
+  data:

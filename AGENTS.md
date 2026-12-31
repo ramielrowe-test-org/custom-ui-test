@@ -24,3 +24,15 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
 - Add a test of the shop to a file in `tests/collections`. Its ID is its place in the list, so add it at the end.
 - `approvals.yml`, `gate-rules.json` and the workflows that the README lists under "Other workflows" belong to tries on the real
   GitHub. Leave them alone.
+
+## Plugin
+
+- `docs/plugins.md` in `ramielrowe/github-custom-ui` is the guide. Use only what `@github-custom-ui/sdk` exports. If something is
+  missing, add it there.
+- The plugin has no types here, because the SDK is not on npm. With a clone of `github-custom-ui` beside this repo and `npm ci`
+  in it, check with `node packages/shell/build-ui.ts --check-types ../custom-ui-test`. The build of the image does it too.
+- The form for deployments asks `decide`, and sends the commit that the person saw. The workflow has the last word.
+- `shared/catalog.json` lists the tests for the form. After a change to them, run `npm run catalog`.
+- Right after its start, a run has the name of its workflow. So a page for one run goes through `LoadRun`.
+- Titles of pull requests, notes and artifacts can hold anything. Show them only as text.
+- `start.sh` and `compose.yaml` are for a person's own machine. Only the addresses in `only-public` can be reached through the tunnel.

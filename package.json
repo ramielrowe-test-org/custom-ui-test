@@ -7,6 +7,7 @@
   "scripts": {
     "test": "node --test \"ops/*.test.ts\" \"shared/*.test.ts\" \"tests/*.test.ts\"",
     "typecheck": "tsc -p .",
+    "catalog": "node tests/catalog.ts",
     "shop-tests": "node tests/local.ts"
   },
   "devDependencies": {

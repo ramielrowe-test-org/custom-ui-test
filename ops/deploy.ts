@@ -27,11 +27,12 @@ async function report(phase: string, done: number, total: number) {
   await promisify(execFile)("live-data", ["set", "deploy", value]).catch(() => {});
 }
 
-async function setStatus(api: Api, id: string | number, state: string, description: string) {
+/** `log` is the job that made the deployment, and this one if nothing is given. */
+async function setStatus(api: Api, id: string | number, state: string, description: string, log?: string) {
   await api("POST", `/deployments/${id}/statuses`, {
     state,
     description: description.slice(0, 140),
-    log_url: `${runUrl()}/job/${text(process.env.JOB_ID, "JOB_ID")}`,
+    log_url: log ?? `${runUrl()}/job/${text(process.env.JOB_ID, "JOB_ID")}`,
     // The services share the environment, so `finish` marks only the earlier ones of this service.
     auto_inactive: false,
   });
@@ -110,7 +111,9 @@ async function finish() {
   for (const deployment of older) {
     if (String(deployment.id) === id || releaseOf(deployment.payload) === null) continue;
     const [latest] = await api("GET", `/deployments/${deployment.id}/statuses?per_page=1`);
-    if (latest?.state === "success") await setStatus(api, deployment.id, "inactive", "Replaced");
+    if (latest?.state === "success") {
+      await setStatus(api, deployment.id, "inactive", "Replaced", latest.log_url || undefined);
+    }
   }
 }
 

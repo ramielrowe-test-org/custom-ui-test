@@ -1,0 +1,5 @@
+{
+  "title": "Shop",
+  "plugins": ["@github-custom-ui/standard-pages", "@custom-ui-test/shop"],
+  "connect": []
+}
