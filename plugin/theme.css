@@ -1,0 +1,9 @@
+/* The shop's own colors. Everything else is the standard look. */
+@theme {
+  --color-accent: light-dark(#4f46e5, #a5b4fc);
+  --color-primary: light-dark(#4f46e5, #6366f1);
+  --color-primary-hover: light-dark(#4338ca, #818cf8);
+  --color-raised: light-dark(#f8f8fb, #161a26);
+  --radius-control: 0.5rem;
+  --radius-box: 0.75rem;
+}

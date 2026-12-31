@@ -7,6 +7,31 @@ deployments, artifacts and test results are real. The servers are not.
 The shop has three small services in [`services`](services): `frontend`, `backend` and `worker`. Each one is deployed
 by its own job, to either environment.
 
+## Open the app
+
+The folder [`plugin`](plugin) adds pages for the shop to GitHub Custom UI. They show what is live in each
+environment and which pull request has staging. You can deploy, run tests and look into the results there.
+
+You need Docker, and you have to be an owner of the organization for the setup. Start the app with:
+
+```sh
+./start.sh
+```
+
+This builds the image from your working copy and starts it on <http://localhost:4000>. It also opens a tunnel, so
+that GitHub can send webhooks to your machine. The log contains a setup link, which registers and installs the
+GitHub App. If you use another organization, set `GITHUB_ORG` in a file `.env` first, and name your copy of this
+repo `custom-ui-test`.
+
+To see the progress of jobs live, run the `gh variable set` command that the script prints. The address of the
+tunnel changes when the tunnel starts again, so the variable has to be set again then.
+
+To stop everything, run `docker compose down`. Add `--volumes` to also delete the data. In that case, delete the app
+on GitHub too.
+
+Each change on `main` is also published as `ghcr.io/ramielrowe-test-org/custom-ui-test`. To run that image on a server,
+follow [Deploy](https://github.com/ramielrowe/github-custom-ui#deploy) and set `IMAGE` to it.
+
 ## Deploy a pull request
 
 People with write access can write these commands as a comment on a pull request:

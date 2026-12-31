@@ -1,0 +1,212 @@
+[
+  {
+    "collection": "smoke",
+    "title": "the frontend is healthy",
+    "service": "frontend",
+    "critical": true
+  },
+  {
+    "collection": "smoke",
+    "title": "the backend is healthy",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "smoke",
+    "title": "the worker is healthy",
+    "service": "worker",
+    "critical": true
+  },
+  {
+    "collection": "smoke",
+    "title": "the start page shows products",
+    "service": "frontend",
+    "critical": true
+  },
+  {
+    "collection": "smoke",
+    "title": "the worker reaches the backend",
+    "service": "worker",
+    "critical": true
+  },
+  {
+    "collection": "smoke",
+    "title": "an unknown address gives a friendly page",
+    "service": "frontend",
+    "critical": false
+  },
+  {
+    "collection": "smoke",
+    "title": "an unknown address of the API gives JSON",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "catalog",
+    "title": "lists all products",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "catalog",
+    "title": "filters by category",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "catalog",
+    "title": "searches without regard to case",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "catalog",
+    "title": "sorts by price",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "catalog",
+    "title": "limits how many products come at once",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "catalog",
+    "title": "shows a product with its price",
+    "service": "frontend",
+    "critical": true
+  },
+  {
+    "collection": "catalog",
+    "title": "marks products that are sold out",
+    "service": "frontend",
+    "critical": false
+  },
+  {
+    "collection": "catalog",
+    "title": "says when a product does not exist",
+    "service": "frontend",
+    "critical": false
+  },
+  {
+    "collection": "catalog",
+    "title": "says when a search finds nothing",
+    "service": "frontend",
+    "critical": false
+  },
+  {
+    "collection": "checkout",
+    "title": "adds up a cart",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "checkout",
+    "title": "charges shipping for small orders",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "checkout",
+    "title": "ships for free from 50 euros",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "checkout",
+    "title": "promises the same free shipping on the page",
+    "service": "frontend",
+    "critical": false
+  },
+  {
+    "collection": "checkout",
+    "title": "refuses an empty cart",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "checkout",
+    "title": "refuses more than there is in stock",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "checkout",
+    "title": "takes a payment",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "checkout",
+    "title": "says when a card is declined",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "checkout",
+    "title": "refuses an order without an email address",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "orders",
+    "title": "ships an order",
+    "service": "worker",
+    "critical": true
+  },
+  {
+    "collection": "orders",
+    "title": "confirms an order by email",
+    "service": "worker",
+    "critical": true
+  },
+  {
+    "collection": "orders",
+    "title": "tells the customer when it ships",
+    "service": "worker",
+    "critical": false
+  },
+  {
+    "collection": "orders",
+    "title": "keeps up with several orders",
+    "service": "worker",
+    "critical": false
+  },
+  {
+    "collection": "orders",
+    "title": "takes what was bought out of the stock",
+    "service": "backend",
+    "critical": false
+  },
+  {
+    "collection": "orders",
+    "title": "hides the card number",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "speed",
+    "title": "the start page is fast",
+    "service": "frontend",
+    "critical": true
+  },
+  {
+    "collection": "speed",
+    "title": "a product page is fast",
+    "service": "frontend",
+    "critical": false
+  },
+  {
+    "collection": "speed",
+    "title": "the list of products is fast",
+    "service": "backend",
+    "critical": true
+  },
+  {
+    "collection": "speed",
+    "title": "a search is fast",
+    "service": "backend",
+    "critical": false
+  }
+]
