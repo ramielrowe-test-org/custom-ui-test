@@ -39,7 +39,7 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
   write the old and the new fields together, and let the reader accept the next number. For that, raise only the number that it gives
   to `checkFormat`. Then update the app, wait 30 days for the old runs, and only after that raise the constant and drop the old fields.
 - Older code does not know a new service, so it ignores its deployments and cannot open its plans. Update the app before the first
-  deployment of it.
+  deployment of it, and don't run older deployments again for 30 days.
 - `Release` needs the most care. Deployments don't expire, and `Report` contains releases too. `service` stays where it is in
   every format.
 - When `readRunning` or `useEnvironment` cannot read the newest successful deployment of a service, that is an error. Never skip
