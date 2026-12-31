@@ -193,8 +193,8 @@ function TargetCard({
   const isActive = run.state !== "completed" && job?.state !== "completed";
   const step = job?.steps.find(({ state }) => state === "running");
   const failed = job?.steps.find(({ conclusion }) => conclusion === "failure");
-  // The last step makes the version live, so it can fail afterwards.
-  const isUnsure = failed?.name === "Record the result";
+  // The first one stops when something newer was deployed, and the other one can fail when the version is live already.
+  const isUnsure = ["Create the deployment", "Record the result"].includes(failed?.name ?? "");
   const isLive = job?.conclusion === "success";
   const done = job?.steps.filter(({ state }) => state === "completed").length ?? 0;
   return (
