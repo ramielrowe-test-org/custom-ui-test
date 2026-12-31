@@ -1,13 +1,13 @@
 // Runs for a comment on a pull request, and when one is closed. Its code is always the one on `main`.
 
 import { readFileSync } from "node:fs";
-import { TAKES_PULL_REQUESTS } from "../shared/config.ts";
+import { type DeployInput, TAKES_PULL_REQUESTS } from "../shared/config.ts";
 import { ownersOf } from "../shared/deployments.ts";
 import { type Command, HELP, readCommand } from "./commands.ts";
 import { addComment } from "./comments.ts";
 import { type Api, connect, env, plain, readRunning } from "./github.ts";
 
-const start = (api: Api, inputs: Record<string, string>) =>
+const start = (api: Api, inputs: Partial<Record<DeployInput, string>>) =>
   api("POST", "/actions/workflows/deploy.yml/dispatches", { ref: env("DEFAULT_BRANCH"), inputs });
 
 async function onComment(api: Api, event: { comment: { id: number; body: string; user: { login: string } }; issue: { number: number } }) {

@@ -9,6 +9,33 @@ export type EnvironmentName = (typeof ENVIRONMENTS)[number];
 export const isEnvironment = (name: unknown): name is EnvironmentName =>
   ENVIRONMENTS.includes(name as EnvironmentName);
 
+/**
+ * Names in the workflows that the plugin and the scripts look for. GitHub checks none of them, so
+ * `workflows.test.ts` does.
+ */
+export const WORKFLOWS = { deploy: ".github/workflows/deploy.yml", test: ".github/workflows/test-suite.yml" } as const;
+export const DEPLOY_INPUTS = [
+  "environment",
+  "services",
+  "pull_request",
+  "commit",
+  "take_over",
+  "note",
+  "on_behalf_of",
+  "requested_by",
+  "comment_id",
+] as const;
+export type DeployInput = (typeof DEPLOY_INPUTS)[number];
+export const TEST_INPUTS = ["environment", "collections", "level", "match", "retries", "time_limit", "note"] as const;
+export type TestInput = (typeof TEST_INPUTS)[number];
+export const ARTIFACTS = {
+  plan: { artifact: "deployment", file: "plan.json" },
+  report: { artifact: "test-report", file: "summary.json" },
+} as const;
+export const LIVE_DATA = { deploy: "deploy", tests: "tests" } as const;
+export const deployJob = (service: string): string => `Deploy ${service}`;
+export const DEPLOY_STEPS = { create: "Create the deployment", record: "Record the result" } as const;
+
 /** Production gets only what is on `main`. */
 export const TAKES_PULL_REQUESTS: Record<EnvironmentName, boolean> = { staging: true, production: false };
 

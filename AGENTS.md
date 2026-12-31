@@ -9,8 +9,8 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
 - `shared` is used by the workflows and by the plugin. So it may use neither Node nor the browser.
 - `decide` in `shared/deployments.ts` has all rules about who may deploy what. The workflow obeys it, and the plugin shows its
   answer before someone starts a deployment.
-- The state of an environment is in GitHub's deployments and nowhere else. `payload` is a `Release`. Change its form
-  only so that `readRelease` still reads the older ones, because they never expire.
+- The state of an environment is in GitHub's deployments and nowhere else. `payload` is a `Release`. See
+  [Formats](#formats) before you change it.
 - The jobs use `environment` with `deployment: false`, because GitHub's own deployment would name the commit of `main`.
 - Only `plan` in `deploy.yml` decides. It runs inside the concurrency group of the environment, so nothing changes until the jobs
   are done. `deploy.ts start` checks again, because someone can run a failed job again much later.
@@ -20,10 +20,32 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
 - GitHub blocks `pull_request_target` in public repos, also the event for a closed one. So `pull-request.yml` uses `pull_request`.
 - `requested_by`, `comment_id` and `on_behalf_of` are for `ops/pull-request.ts`. `requested_by` counts only when a workflow of this repo
   started the run.
-- The names of runs are read by `readRunTitle`. Change both together.
+- The names of runs are read by `readRunTitle`. Change both together, and keep reading the old ones.
+- What the plugin looks for in the workflows is in `shared/config.ts`: inputs, artifacts, live data, jobs and steps.
+  `workflows.test.ts` compares it with the YAML.
 - Add a test of the shop to a file in `tests/collections`. Its ID is its place in the list, so add it at the end.
 - `approvals.yml`, `gate-rules.json` and the workflows that the README lists under "Other workflows" belong to tries on the real
   GitHub. Leave them alone.
+
+## Formats
+
+`docs/evolving-plugins.md` in `ramielrowe/github-custom-ui` explains the reasons. `Release`, `Plan` and `Report` have a
+`format`. Data without one has format 1.
+
+- A merge changes the workflows at once. The app changes only when someone updates it, and a tab that is open even later.
+  A run that someone starts again uses its old scripts, up to 30 days later. So old and new code read the same data.
+- Add fields, and make them optional in the reader. That needs no new number, because older code ignores them.
+- A new number is only for data that older code would misread. Then all deployments stop for older scripts. So first merge a
+  reader for both and update the app, wait 30 days for the old runs, and only then write the new format.
+- `Release` needs the most care. Deployments don't expire, and `Report` contains releases too. `service` stays where it is in
+  every format.
+- When `readRunning` or `useEnvironment` cannot read the newest successful deployment of a service, that is an error. Never skip
+  it, because the one before is not what is live. If nobody can fix it, give that deployment the status `inactive`.
+- Reports name collections and services as text, so that they still open after one is removed. Plans don't, because `deploy.ts`
+  acts on them.
+- Never change a file in `shared/samples`. After a change to what the workflows write, add one.
+- A new input needs a default, and has to be on `main` before an app that sends it is in use. Remove one only after no app
+  sends it, because GitHub refuses a run with an unknown input.
 
 ## Plugin
 

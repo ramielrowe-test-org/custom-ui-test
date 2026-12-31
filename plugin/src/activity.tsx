@@ -20,9 +20,9 @@ import {
   useRunData,
 } from "@github-custom-ui/sdk";
 import { type ReactNode, useState } from "react";
-import type { EnvironmentName } from "../../shared/config.ts";
+import { ARTIFACTS, type EnvironmentName, LIVE_DATA } from "../../shared/config.ts";
 import { count, type Report, readProgress, readReport } from "../../shared/report.ts";
-import { describeRun, type Kind, type NamedRun, TITLES, useNamedRuns, useShop, useWorkflow } from "./data.ts";
+import { describeRun, type Kind, type NamedRun, orUpdate, TITLES, useNamedRuns, useShop, useWorkflow } from "./data.ts";
 import { Progress } from "./parts.tsx";
 
 export const pageOf = (kind: Kind, runId: number) =>
@@ -36,11 +36,10 @@ export const isFromBefore = (report: Report, { startedAt }: Run) =>
 export function TestResult({ run }: { run: NamedRun["run"] }) {
   const isRunning = run.state !== "completed";
   const report = useRunData(run.repo, run.id, {
-    artifact: "test-report",
-    file: "summary.json",
-    parse: readReport,
+    ...ARTIFACTS.report,
+    parse: orUpdate(readReport),
   });
-  const live = useLiveData(run, { name: "tests", parse: readProgress });
+  const live = useLiveData(run, { name: LIVE_DATA.tests, parse: readProgress });
   if (isRunning) {
     const sum = (field: "done" | "total") =>
       live.data?.reduce((all, { value }) => all + value[field], 0) ?? 0;

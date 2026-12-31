@@ -2,8 +2,8 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { oneOf } from "../shared/checks.ts";
-import { COLLECTIONS, ENVIRONMENTS, LEVELS, MAX_RETRIES } from "../shared/config.ts";
-import type { Options } from "../shared/report.ts";
+import { COLLECTIONS, type CollectionId, ENVIRONMENTS, LEVELS, MAX_RETRIES } from "../shared/config.ts";
+import { type Options, REPORT_FORMAT } from "../shared/report.ts";
 import { chosen } from "../tests/run.ts";
 import { complain, connect, env, readRunning, requester, setOutput } from "./github.ts";
 
@@ -15,7 +15,7 @@ function wholeNumber(name: string, min: number, max: number): number {
   return value;
 }
 
-function readOptions(): Options {
+function readOptions(): Omit<Options, "collections"> & { collections: CollectionId[] } {
   const ids = COLLECTIONS.map(({ id }) => id);
   const names = env("COLLECTIONS").toLowerCase().split(/[\s,]+/).filter(Boolean);
   const wanted = names.length === 0 || names.includes("all") ? ids : names.map((name) => oneOf(name, ids, "Each collection"));
@@ -36,6 +36,7 @@ try {
   const tested = await readRunning(connect(), environment);
   if (Object.keys(tested).length === 0) throw new Error(`Nothing is deployed to ${environment} yet`);
   const plan = {
+    format: REPORT_FORMAT,
     environment,
     requestedBy: requester(),
     note: env("NOTE").slice(0, 500),

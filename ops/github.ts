@@ -2,7 +2,7 @@
 
 import { appendFileSync } from "node:fs";
 import { SERVICES, type EnvironmentName } from "../shared/config.ts";
-import { type Release, releaseOf, type Running } from "../shared/deployments.ts";
+import { readRelease, type Release, type Running, serviceOf } from "../shared/deployments.ts";
 
 /** An environment variable that has to be there. It can be empty, because inputs can be. */
 export function env(name: string): string {
@@ -46,19 +46,29 @@ export function connect(): Api {
   };
 }
 
+/** A newer version of these scripts wrote it, or something else is wrong with it. */
+export class Unreadable extends Error {}
+
 export type RunningNow = Running<Release & { deploymentId: number }>;
 
-/** Finds what runs in an environment: the newest successful deployment of each service. */
+/**
+ * Finds what runs in an environment: the newest successful deployment of each service. Stops when it cannot read that
+ * one, because the one before is not what runs.
+ */
 export async function readRunning(api: Api, environment: EnvironmentName): Promise<RunningNow> {
   const running: RunningNow = {};
   for (let page = 1; page <= 20; page++) {
     const deployments = await api("GET", `/deployments?environment=${environment}&per_page=100&page=${page}`);
     for (const { id, payload } of deployments) {
-      const release = releaseOf(payload);
-      if (!release || running[release.service]) continue;
+      const service = serviceOf(payload);
+      if (!service || running[service]) continue;
       const [latest] = await api("GET", `/deployments/${id}/statuses?per_page=1`);
       if (latest?.state !== "success") continue;
-      running[release.service] = { ...release, deploymentId: id };
+      try {
+        running[service] = { ...readRelease(payload), deploymentId: id };
+      } catch (cause) {
+        throw new Unreadable(`Deployment ${id} of ${service} cannot be read. ${(cause as Error).message}`, { cause });
+      }
       if (SERVICES.every((service) => running[service])) return running;
     }
     if (deployments.length < 100) break;

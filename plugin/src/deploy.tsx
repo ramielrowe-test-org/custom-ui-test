@@ -17,6 +17,7 @@ import {
 } from "@github-custom-ui/sdk";
 import { type ReactNode, useState } from "react";
 import {
+  type DeployInput,
   type EnvironmentName,
   isService,
   SERVICES,
@@ -167,7 +168,7 @@ function Form({ environment, workflowId, branch, running }: FormProps) {
         commit: target.sha,
         take_over: mayTakeOver,
         note: note.trim(),
-      },
+      } satisfies Partial<Record<DeployInput, unknown>>,
     });
     if (result.ok) navigate({ to: `/deployments/${result.data.runId}` });
   };

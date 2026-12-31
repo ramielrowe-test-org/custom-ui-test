@@ -1,0 +1,18 @@
+{
+  "environment": "production",
+  "services": [
+    "frontend",
+    "backend",
+    "worker"
+  ],
+  "requestedBy": "ramielrowe",
+  "note": "Trying it",
+  "source": {
+    "type": "pull_request",
+    "number": 6,
+    "title": "Demo: ship for free from 30 euros",
+    "branch": "demo/free-shipping-from-30"
+  },
+  "refused": "Only commits on main can go to production. Merge the pull request first",
+  "targets": []
+}

@@ -20,11 +20,10 @@ import {
   useRepo,
   useRunData,
 } from "@github-custom-ui/sdk";
-import { number, object, oneOf, text } from "../../shared/checks.ts";
-import { SERVICES, type Service } from "../../shared/config.ts";
-import { nameOf, type Plan, type PlannedTarget, readPlan } from "../../shared/deployments.ts";
+import { ARTIFACTS, DEPLOY_STEPS, deployJob, LIVE_DATA } from "../../shared/config.ts";
+import { nameOf, type Phase, type Plan, type PlannedTarget, readPhase, readPlan } from "../../shared/deployments.ts";
 import { LoadRun } from "./activity.tsx";
-import { type NamedRun, TITLES, useShop } from "./data.ts";
+import { type NamedRun, orUpdate, TITLES, useShop } from "./data.ts";
 import {
   ButtonLink,
   Facts,
@@ -35,23 +34,6 @@ import {
   SERVICE_TITLES,
   SourceTag,
 } from "./parts.tsx";
-
-interface Phase {
-  service: Service;
-  phase: string;
-  done: number;
-  total: number;
-}
-
-function readPhase(data: unknown): Phase {
-  const phase = object(data);
-  return {
-    service: oneOf(phase.service, SERVICES),
-    phase: text(phase.phase),
-    done: number(phase.done),
-    total: number(phase.total),
-  };
-}
 
 export function useCanWrite(): boolean {
   const { data } = useRepo(useShop());
@@ -93,7 +75,7 @@ export function DeploymentPage({ params }: PageProps<"/deployments/$runId">) {
 }
 
 function Deployment({ run, environment, what }: NamedRun) {
-  const plan = useRunData(run.repo, run.id, { artifact: "deployment", file: "plan.json", parse: readPlan });
+  const plan = useRunData(run.repo, run.id, { ...ARTIFACTS.plan, parse: orUpdate(readPlan) });
   const jobs = useJobs(run.repo, run.id, { attempt: run.attempt });
   const isRunning = run.state !== "completed";
   // GitHub does not report the steps of a job.
@@ -121,7 +103,8 @@ function Deployment({ run, environment, what }: NamedRun) {
       {plan.data ? (
         <Planned run={run} plan={plan.data} jobs={jobs.data ?? []} />
       ) : (
-        !plan.isLoading && (
+        !plan.isLoading &&
+        !plan.error && (
           <p className="text-muted">
             {!isRunning
               ? "This deployment ended before it had a plan. The logs say why."
@@ -136,7 +119,7 @@ function Deployment({ run, environment, what }: NamedRun) {
 }
 
 function Planned({ run, plan, jobs }: { run: Run; plan: Plan; jobs: Job[] }) {
-  const live = useLiveData(run, { name: "deploy", parse: readPhase });
+  const live = useLiveData(run, { name: LIVE_DATA.deploy, parse: readPhase });
   const { source, environment, services } = plan;
   if (plan.refused !== null) {
     const again =
@@ -167,7 +150,7 @@ function Planned({ run, plan, jobs }: { run: Run; plan: Plan; jobs: Job[] }) {
             run={run}
             plan={plan}
             target={target}
-            job={jobs.find(({ name }) => name === `Deploy ${target.service}`)}
+            job={jobs.find(({ name }) => name === deployJob(target.service))}
             phase={live.data?.find(({ value }) => value.service === target.service)?.value}
           />
         ))}
@@ -194,7 +177,7 @@ function TargetCard({
   const step = job?.steps.find(({ state }) => state === "running");
   const failed = job?.steps.find(({ conclusion }) => conclusion === "failure");
   // The first one stops when something newer was deployed, and the other one can fail when the version is live already.
-  const isUnsure = ["Create the deployment", "Record the result"].includes(failed?.name ?? "");
+  const isUnsure = failed?.name === DEPLOY_STEPS.create || failed?.name === DEPLOY_STEPS.record;
   const isLive = job?.conclusion === "success";
   const done = job?.steps.filter(({ state }) => state === "completed").length ?? 0;
   return (

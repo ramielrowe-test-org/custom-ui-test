@@ -1,6 +1,8 @@
 // The report of a test run, in the artifact `test-report`: `summary.json`, and `details/<id>.json` for each test.
+//
+// It names collections and services as text. The page only shows them, and should do so after one is removed too.
 
-import { flag, list, number, object, oneOf, orNull, text } from "./checks.ts";
+import { checkFormat, flag, list, number, object, oneOf, orNull, text } from "./checks.ts";
 import { COLLECTIONS, type CollectionId, ENVIRONMENTS, type EnvironmentName, LEVELS, type Level, SERVICES, type Service } from "./config.ts";
 import { type Release, readRelease } from "./deployments.ts";
 
@@ -9,7 +11,7 @@ export const STATUSES = ["passed", "flaky", "failed", "skipped"] as const;
 export type TestStatus = (typeof STATUSES)[number];
 
 export interface Options {
-  collections: CollectionId[];
+  collections: string[];
   level: Level;
   /** Runs only tests with this text in their name. */
   match: string;
@@ -24,7 +26,7 @@ export interface TestSummary {
   title: string;
   status: TestStatus;
   critical: boolean;
-  service: Service;
+  service: string;
   milliseconds: number;
   attempts: number;
   /** Why it failed, in one line. */
@@ -32,7 +34,7 @@ export interface TestSummary {
 }
 
 export interface CollectionSummary {
-  id: CollectionId;
+  id: string;
   milliseconds: number;
   tests: TestSummary[];
 }
@@ -40,7 +42,11 @@ export interface CollectionSummary {
 /** What ran when the tests started, with the ID of each deployment. */
 export type Tested = { [Name in Service]?: Release & { deploymentId: number } };
 
+/** Counts for the whole artifact, so the files with details have no number of their own. */
+export const REPORT_FORMAT = 1;
+
 export interface Report {
+  format: typeof REPORT_FORMAT;
   environment: EnvironmentName;
   requestedBy: string;
   note: string;
@@ -58,7 +64,7 @@ export interface Step {
 }
 
 export interface Sent {
-  service: Service;
+  service: string;
   method: string;
   path: string;
   /** Null when there was no answer. */
@@ -101,7 +107,7 @@ const ids = COLLECTIONS.map(({ id }) => id);
 export function readOptions(data: unknown): Options {
   const options = object(data, "options");
   return {
-    collections: list(options.collections, (id) => oneOf(id, ids), "collections"),
+    collections: list(options.collections, (id) => text(id), "collections"),
     level: oneOf(options.level, LEVELS, "level"),
     match: text(options.match, "match"),
     retries: number(options.retries, "retries"),
@@ -123,7 +129,7 @@ export function readTested(data: unknown): Tested {
 export function readCollection(data: unknown): CollectionSummary {
   const collection = object(data, "A collection");
   return {
-    id: oneOf(collection.id, ids, "id"),
+    id: text(collection.id, "id"),
     milliseconds: number(collection.milliseconds, "milliseconds"),
     tests: list(collection.tests, (data) => {
       const test = object(data, "A test");
@@ -132,7 +138,7 @@ export function readCollection(data: unknown): CollectionSummary {
         title: text(test.title, "title"),
         status: oneOf(test.status, STATUSES, "status"),
         critical: flag(test.critical, "critical"),
-        service: oneOf(test.service, SERVICES, "service"),
+        service: text(test.service, "service"),
         milliseconds: number(test.milliseconds, "milliseconds"),
         attempts: number(test.attempts, "attempts"),
         error: orNull(test.error, text),
@@ -143,7 +149,9 @@ export function readCollection(data: unknown): CollectionSummary {
 
 export function readReport(data: unknown): Report {
   const report = object(data, "The report");
+  checkFormat(report, REPORT_FORMAT, "The report");
   return {
+    format: REPORT_FORMAT,
     environment: oneOf(report.environment, ENVIRONMENTS, "environment"),
     requestedBy: text(report.requestedBy, "requestedBy"),
     note: text(report.note, "note"),
@@ -170,7 +178,7 @@ export function readDetails(data: unknown): TestDetails {
         requests: list(attempt.requests, (data) => {
           const sent = object(data, "A request");
           return {
-            service: oneOf(sent.service, SERVICES, "service"),
+            service: text(sent.service, "service"),
             method: text(sent.method),
             path: text(sent.path),
             status: orNull(sent.status, number),
@@ -203,7 +211,7 @@ export function readProgress(data: unknown): Progress {
 }
 
 /** Collections that should have run, but whose job ended without results. */
-export const missingFrom = ({ options, collections }: Report): CollectionId[] =>
+export const missingFrom = ({ options, collections }: Report): string[] =>
   options.collections.filter((id) => !collections.some((each) => each.id === id));
 
 export type Totals = Record<TestStatus, number> & { all: number };

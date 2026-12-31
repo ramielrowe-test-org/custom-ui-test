@@ -8,9 +8,9 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { oneOf, text } from "../shared/checks.ts";
-import { ENVIRONMENTS } from "../shared/config.ts";
-import { nameOf, type PlannedTarget, type Release, readPlan, releaseOf, whyOutdated } from "../shared/deployments.ts";
-import { type Api, complain, connect, env, readRunning, requester, runUrl, setOutput } from "./github.ts";
+import { ENVIRONMENTS, LIVE_DATA } from "../shared/config.ts";
+import { nameOf, type Phase, PLAN_FORMAT, type PlannedTarget, RELEASE_FORMAT, type Release, readPlan, serviceOf, whyOutdated } from "../shared/deployments.ts";
+import { type Api, complain, connect, env, readRunning, requester, runUrl, setOutput, Unreadable } from "./github.ts";
 
 const environment = oneOf(env("ENVIRONMENT"), ENVIRONMENTS, "environment");
 const [target] = readTargets([JSON.parse(env("TARGET"))]) as [PlannedTarget];
@@ -18,13 +18,14 @@ const { service } = target;
 
 /** The same check as for a whole plan. */
 function readTargets(targets: unknown): PlannedTarget[] {
-  return readPlan({ environment, services: [], requestedBy: "", note: "", source: { type: "main" }, targets }).targets;
+  const rest = { services: [], requestedBy: "", note: "", source: { type: "main" } };
+  return readPlan({ format: PLAN_FORMAT, environment, ...rest, targets }).targets;
 }
 
 /** Shows in the app how far this is. Without the app, nothing happens. */
 async function report(phase: string, done: number, total: number) {
-  const value = JSON.stringify({ service, phase, done, total });
-  await promisify(execFile)("live-data", ["set", "deploy", value]).catch(() => {});
+  const value: Phase = { service, phase, done, total };
+  await promisify(execFile)("live-data", ["set", LIVE_DATA.deploy, JSON.stringify(value)]).catch(() => {});
 }
 
 /** `log` is the job that made the deployment, and this one if nothing is given. */
@@ -48,13 +49,16 @@ async function outdated(api: Api): Promise<string | null> {
 
 async function start() {
   const api = connect();
-  const problem = await outdated(api);
+  const problem = await outdated(api).catch((error) => {
+    if (error instanceof Unreadable) return error.message;
+    throw error;
+  });
   if (problem) {
     complain(`${problem}. Start a new deployment`);
     process.exit(1);
   }
   const { sha, version, message, source } = target;
-  const payload: Release = { service, version, sha, message, source, requestedBy: requester(), note: env("NOTE").slice(0, 500) };
+  const payload: Release = { format: RELEASE_FORMAT, service, version, sha, message, source, requestedBy: requester(), note: env("NOTE").slice(0, 500) };
   const deployment = await api("POST", "/deployments", {
     ref: sha,
     environment,
@@ -109,7 +113,7 @@ async function finish() {
   await report("Live", 1, 1);
   const older = await api("GET", `/deployments?environment=${environment}&task=deploy:${service}&per_page=10`);
   for (const deployment of older) {
-    if (String(deployment.id) === id || releaseOf(deployment.payload) === null) continue;
+    if (String(deployment.id) === id || serviceOf(deployment.payload) !== service) continue;
     const [latest] = await api("GET", `/deployments/${deployment.id}/statuses?per_page=1`);
     if (latest?.state === "success") {
       await setStatus(api, deployment.id, "inactive", "Replaced", latest.log_url || undefined);

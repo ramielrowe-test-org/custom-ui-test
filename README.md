@@ -81,6 +81,10 @@ To run the same tests against your working copy, use `npm run shop-tests`. It ne
 - **Live data** shows the progress of both workflows while they run. Set the repo variable `BACKEND_URL` to the public address
   of your GitHub Custom UI for that.
 
+Deployments, plans and reports have a `format` number, so that older and newer versions of the workflows and the plugin
+work side by side. [Let a plugin evolve](https://github.com/ramielrowe/github-custom-ui/blob/main/docs/evolving-plugins.md)
+explains the approach, with this repo as the example.
+
 ## Other workflows
 
 `approved-deploy`, `gate-deploy`, `gate-branch-secret`, `live-data` and `test-results` each try out one feature of

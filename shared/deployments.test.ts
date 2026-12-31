@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SERVICES, type Service } from "./config.ts";
-import { decide, ownerOf, ownersOf, type PlannedTarget, readPlan, readRunTitle, type Release, releaseOf, type Request, type Running, type Source, whyOutdated } from "./deployments.ts";
+import { decide, ownerOf, ownersOf, PLAN_FORMAT, type PlannedTarget, readPlan, readRunTitle, type Release, RELEASE_FORMAT, serviceOf, type Request, type Running, type Source, whyOutdated } from "./deployments.ts";
 
 const MAIN: Source = { type: "main" };
 const pr = (number: number): Source => ({ type: "pull_request", number, title: `Change ${number}`, branch: `b${number}` });
 
 const release = (service: Service, source: Source): Release => ({
+  format: RELEASE_FORMAT,
   service,
   version: "1.0.0",
   sha: "a".repeat(40),
@@ -113,14 +114,15 @@ test("production takes only main", () => {
 });
 
 test("ignores deployments of others", () => {
-  assert.equal(releaseOf(null), null);
-  assert.equal(releaseOf({ service: "database" }), null);
-  assert.equal(releaseOf(release("worker", pr(3)))?.source.type, "pull_request");
+  for (const other of [null, {}, "by hand", { service: "database" }, { service: 1 }]) assert.equal(serviceOf(other), null);
+  // Whatever the rest looks like.
+  assert.equal(serviceOf({ format: 99, service: "worker" }), "worker");
   assert.equal(ownerOf(running(MAIN, MAIN, pr(3)))?.number, 3);
 });
 
 test("a plan survives a file", () => {
   const plan = {
+    format: PLAN_FORMAT,
     environment: "staging",
     services: ["frontend"],
     requestedBy: "sam",
@@ -140,6 +142,7 @@ test("reads the names of runs", () => {
     what: "PR #12",
     details: "frontend,backend",
   });
+  assert.equal(readRunTitle("Deploy 45eb75d to production: all")?.what, "45eb75d");
   assert.equal(readRunTitle("Test production: smoke")?.environment, "production");
   assert.equal(readRunTitle("Deploy"), null);
 });
