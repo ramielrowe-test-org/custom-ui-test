@@ -58,5 +58,5 @@ for (const { title, status, milliseconds, error } of results.summary.tests) {
   console.log(`${status.padEnd(7)} ${title} (${milliseconds} ms)${error ? `\n        ${error}` : ""}`);
 }
 stop();
-// Without waiting for the services. Those of another user cannot be stopped from here, and end with the job.
+// Does not wait for a service that could not be stopped.
 process.exit(results.summary.tests.some(({ status }) => status === "failed") ? 1 : 0);
