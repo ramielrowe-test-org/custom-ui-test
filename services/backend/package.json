@@ -1,1 +1,1 @@
-{ "name": "shop-backend", "version": "1.4.0", "private": true, "type": "module", "main": "server.js" }
+{ "name": "shop-backend", "version": "1.5.0", "private": true, "type": "module", "main": "server.js" }

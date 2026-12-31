@@ -21,14 +21,14 @@ export default collection("checkout", (test) => {
     assert.equal(json.total, 1895);
   });
 
-  test("ships for free from 50 euros", { service: "backend", critical: true }, async ({ backend }) => {
+  test("ships for free from 30 euros", { service: "backend", critical: true }, async ({ backend }) => {
     const { json } = await backend.post("/carts", { items: [{ productId: "pan", quantity: 1 }] });
     assert.equal(json.shipping, 0);
     assert.equal(json.total, 5200);
   });
 
   test("promises the same free shipping on the page", { service: "frontend" }, async ({ frontend }) => {
-    assert.match((await frontend.get("/")).text, /Free shipping from €50\.00/);
+    assert.match((await frontend.get("/")).text, /Free shipping from €30\.00/);
   });
 
   test("refuses an empty cart", { service: "backend" }, async ({ backend }) => {
