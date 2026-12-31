@@ -1,0 +1,50 @@
+name: test-results
+
+# Uploads made-up test results, so that GitHub Custom UI has artifacts to read on the real GitHub.
+on:
+  workflow_dispatch:
+    inputs:
+      fail:
+        description: Fail a job in the first attempt, to try a re-run of only the failed jobs
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write results
+        env:
+          # Goes up with each attempt, so that a page shows whether it has the new results.
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          mkdir -p results/details
+          jq -n --argjson attempt "$ATTEMPT" \
+            '{ passed: (40 + $attempt), failed: 0, attempt: $attempt }' > results/summary.json
+          jq -n '[{ name: "signs in", seconds: 9.1 }]' > results/details/slowest.json
+          jq -n --argjson attempt "$ATTEMPT" '{ version: "1.2.3", attempt: $attempt }' > build-info.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: results
+          retention-days: 7
+      # The other form: one file without a zip. The artifact gets the file's name.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: build-info.json
+          archive: false
+          retention-days: 7
+
+  second:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail the first time, if asked to
+        if: inputs.fail && github.run_attempt == 1
+        run: exit 1
+      - run: echo "Done"
