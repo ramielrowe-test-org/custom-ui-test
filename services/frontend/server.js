@@ -14,7 +14,7 @@ const layout = (title, content) => `<!doctype html>
 <body>
 <header><a href="/">Shop</a> <nav><a href="/?category=kitchen">Kitchen</a> <a href="/?category=home">Home</a> <a href="/?category=office">Office</a></nav></header>
 <main><h1>${escape(title)}</h1>${content}</main>
-<footer>Free shipping from €50.00</footer>
+<footer>Free shipping from €30.00</footer>
 </body>
 </html>`;
 

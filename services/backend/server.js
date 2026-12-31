@@ -6,7 +6,7 @@ import { products as catalog } from "./products.js";
 
 const PORT = Number(process.env.PORT ?? 4100);
 const LATENCY = Number(process.env.LATENCY ?? 0);
-const FREE_SHIPPING_FROM = 5000;
+const FREE_SHIPPING_FROM = 3000;
 const SHIPPING = 495;
 const DECLINED_CARD = "4000000000000002";
 
