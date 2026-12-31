@@ -40,7 +40,7 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
   write the old and the new fields together, and let the reader accept the next number. For that, raise only the number that it gives
   to `checkFormat`. Then update the app, wait 30 days for the old runs, and only after that raise the constant and drop the old fields.
 - `test-plan.ts` and `test-report.ts` save what the readers returned. So a release inside a report has only the newest shape. While
-  both shapes are written, that has to include the old fields too.
+  both shapes are written, add the old fields there too.
 - Older code does not know a new service, so it ignores its deployments and cannot open its plans. Update the app before the first
   deployment of it, and don't run older deployments again for 30 days.
 - `Release` needs the most care. Deployments don't expire, and `Report` contains releases too. `service` stays where it is in
@@ -51,7 +51,7 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
 - Reports name collections and services as text, so that they still open after one is removed. Plans don't, because `deploy.ts`
   acts on them.
 - Never change a file in `shared/samples`. After a change to what the workflows write, add one. Delete one only together with
-  the support for its format, when nothing on GitHub has it any more.
+  the support for its format. The guide says when that is possible.
 - A new input needs a default, and has to be on `main` before an app that sends it is in use. Remove one only after no app
   sends it, because GitHub refuses a run with an unknown input.
 
