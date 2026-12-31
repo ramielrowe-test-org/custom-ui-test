@@ -1,0 +1,43 @@
+{
+  "id": "checkout-4",
+  "attempts": [
+    {
+      "milliseconds": 82,
+      "steps": [],
+      "requests": [
+        {
+          "service": "frontend",
+          "method": "GET",
+          "path": "/",
+          "status": 200,
+          "milliseconds": 80
+        }
+      ],
+      "error": {
+        "message": "The text does not match /Free shipping from €50\\.00/",
+        "expected": "/Free shipping from €50\\.00/",
+        "actual": "<footer>Free shipping from €30.00</footer>",
+        "at": "tests/collections/checkout.ts:31:12"
+      }
+    },
+    {
+      "milliseconds": 82,
+      "steps": [],
+      "requests": [
+        {
+          "service": "frontend",
+          "method": "GET",
+          "path": "/",
+          "status": 200,
+          "milliseconds": 81
+        }
+      ],
+      "error": {
+        "message": "The text does not match /Free shipping from €50\\.00/",
+        "expected": "/Free shipping from €50\\.00/",
+        "actual": "<footer>Free shipping from €30.00</footer>",
+        "at": "tests/collections/checkout.ts:31:12"
+      }
+    }
+  ]
+}

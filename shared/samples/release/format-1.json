@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "service": "frontend",
+  "version": "2.2.0",
+  "sha": "45eb75d703bf8391479106293e8e310df6f2f780",
+  "message": "Ship for free from 30 euros",
+  "source": {
+    "type": "pull_request",
+    "number": 6,
+    "title": "Demo: ship for free from 30 euros",
+    "branch": "demo/free-shipping-from-30"
+  },
+  "requestedBy": "ramielrowe",
+  "note": ""
+}

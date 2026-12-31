@@ -16,13 +16,16 @@ interface World {
   permission?: string;
   /** The pull request that has staging. */
   owner?: number;
+  /** The format of the deployment on staging. With a newer one, the script has to fail. */
+  format?: number;
   runs?: { status: string; display_title: string }[];
 }
 
 /** Gives what the script changed, as the end of the path and the body. */
-async function play(event: unknown, { permission = "write", owner, runs = [] }: World = {}) {
+async function play(event: unknown, { permission = "write", owner, format = 1, runs = [] }: World = {}) {
   const changes: [string, Record<string, unknown>][] = [];
   const release = {
+    format,
     service: "backend",
     version: "1",
     sha: "a",
@@ -53,7 +56,7 @@ async function play(event: unknown, { permission = "write", owner, runs = [] }: 
   const file = join(mkdtempSync(join(tmpdir(), "event-")), "event.json");
   writeFileSync(file, JSON.stringify(event));
   try {
-    await promisify(execFile)(process.execPath, [join(import.meta.dirname, "pull-request.ts")], {
+    const run = promisify(execFile)(process.execPath, [join(import.meta.dirname, "pull-request.ts")], {
       env: {
         PATH: process.env.PATH,
         GITHUB_API_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
@@ -63,6 +66,7 @@ async function play(event: unknown, { permission = "write", owner, runs = [] }: 
         DEFAULT_BRANCH: "main",
       },
     });
+    await (format > 1 ? assert.rejects(run) : run);
   } finally {
     server.close();
   }
@@ -121,4 +125,10 @@ test("takes staging back from a closed pull request", async () => {
   assert.equal((await play(closed(false), { runs })).length, 2);
   assert.deepEqual(await play(closed(false), { owner: 7 }), []);
   assert.deepEqual(await play(closed(false)), []);
+});
+
+test("says when it cannot tell whether a closed pull request has staging", async () => {
+  const [answer, ...others] = await play(closed(true), { owner: 6, format: 99 });
+  assert.match(String(answer?.[1].body), /is merged, but nobody can tell .* `\/return staging`/);
+  assert.deepEqual(others, []);
 });

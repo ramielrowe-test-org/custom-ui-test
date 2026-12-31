@@ -13,7 +13,7 @@ const results = existsSync("out/results")
       .map((name) => object(JSON.parse(readFileSync(join("out/results", name), "utf8"))))
   : [];
 const plan = object(JSON.parse(readFileSync("out/plan.json", "utf8")));
-const order = COLLECTIONS.map(({ id }) => id);
+const order: string[] = COLLECTIONS.map(({ id }) => id);
 const report = readReport({
   ...plan,
   finishedAt: new Date().toISOString(),

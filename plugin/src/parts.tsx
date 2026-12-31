@@ -1,6 +1,6 @@
 import { Link, Tab, Tabs, useRepo } from "@github-custom-ui/sdk";
 import type { ReactNode } from "react";
-import type { EnvironmentName, Service } from "../../shared/config.ts";
+import { type EnvironmentName, isService, type Service } from "../../shared/config.ts";
 import type { Source } from "../../shared/deployments.ts";
 import { TITLES, useShop } from "./data.ts";
 
@@ -9,6 +9,9 @@ export const SERVICE_TITLES: Record<Service, string> = {
   backend: "Backend",
   worker: "Worker",
 };
+
+/** For names from a report, which can have a service that is gone or that this version does not know. */
+export const titleOfService = (name: string) => (isService(name) ? SERVICE_TITLES[name] : name);
 
 export const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
 

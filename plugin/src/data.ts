@@ -12,8 +12,8 @@ import {
 } from "@github-custom-ui/sdk";
 import { useEffect, useMemo } from "react";
 import { list, number, object, text } from "../../shared/checks.ts";
-import { type EnvironmentName, SERVICES } from "../../shared/config.ts";
-import { type Release, type Running, readRunTitle, releaseOf } from "../../shared/deployments.ts";
+import { type EnvironmentName, SERVICES, WORKFLOWS } from "../../shared/config.ts";
+import { addRunning, type Release, type Running, readRunTitle } from "../../shared/deployments.ts";
 
 /** The repo that this plugin is about. */
 export function useShop(): RepoRef {
@@ -22,6 +22,19 @@ export function useShop(): RepoRef {
 }
 
 export const TITLES: Record<EnvironmentName, string> = { staging: "Staging", production: "Production" };
+
+const HINT = "Reload the page. If that does not help, the app may need an update.";
+
+/** For data from a workflow. The workflows change with each merge, and the app only when someone updates it. */
+export const orUpdate =
+  <T>(read: (data: unknown) => T) =>
+  (data: unknown): T => {
+    try {
+      return read(data);
+    } catch (cause) {
+      throw new Error(`${cause instanceof Error ? cause.message : cause}. ${HINT}`, { cause });
+    }
+  };
 
 export interface Deployed extends Release {
   deploymentId: number;
@@ -39,35 +52,44 @@ export interface EnvironmentState {
 /** More than this, and a service was probably never deployed. */
 const MOST = 500;
 
-/** What is live in an environment: the newest successful deployment of each service. */
+/**
+ * What is live in an environment: the newest successful deployment of each service. It is an error when that one
+ * cannot be read, because the one before is not what is live.
+ */
 export function useEnvironment(environment: EnvironmentName): EnvironmentState {
   const { data, error, hasMore, isLoadingMore, loadMore, refetch } = useDeployments(useShop(), {
     environment,
   });
-  const running = useMemo(() => {
+  const { running, unreadable } = useMemo(() => {
     const running: Running<Deployed> = {};
-    for (const { id, payload, state, runId, updatedAt } of data ?? []) {
-      const release = state === "success" ? releaseOf(payload) : null;
-      if (release) running[release.service] ??= { ...release, deploymentId: id, runId, at: updatedAt };
+    try {
+      for (const { id, payload, state, runId, updatedAt } of data ?? []) {
+        if (state === "success") addRunning(running, payload, { deploymentId: id, runId, at: updatedAt });
+      }
+      return { running, unreadable: null };
+    } catch (cause) {
+      return { running, unreadable: new Error(`${(cause as Error).message}. ${HINT}`, { cause }) };
     }
-    return running;
   }, [data]);
   const isUnclear =
     data !== undefined && hasMore && data.length < MOST && SERVICES.some((service) => !running[service]);
-  const goesOn = isUnclear && error === null;
+  const goesOn = isUnclear && error === null && unreadable === null;
   // The list comes in parts, and a service can have its latest deployment further back.
   useEffect(() => {
     if (goesOn && !isLoadingMore) loadMore();
   });
-  return { running: data === undefined || isUnclear ? undefined : running, error, refetch };
+  return {
+    running: data === undefined || unreadable || isUnclear ? undefined : running,
+    error: error ?? unreadable,
+    refetch,
+  };
 }
 
-const FILES = { deploy: ".github/workflows/deploy.yml", test: ".github/workflows/test-suite.yml" };
-export type Kind = keyof typeof FILES;
+export type Kind = keyof typeof WORKFLOWS;
 
 export function useWorkflow(kind: Kind) {
   const workflows = useWorkflows(useShop());
-  return { ...workflows, data: workflows.data?.find(({ path }) => path === FILES[kind]) };
+  return { ...workflows, data: workflows.data?.find(({ path }) => path === WORKFLOWS[kind]) };
 }
 
 /** Why this person cannot start a workflow, or null. Undefined while it loads. */

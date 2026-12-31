@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { ENVIRONMENTS, type EnvironmentName, type Service } from "../shared/config.ts";
 import { oneOf } from "../shared/checks.ts";
-import { decide, nameOf, type Plan, type PlannedTarget, readServices, type Source } from "../shared/deployments.ts";
+import { decide, nameOf, type Plan, PLAN_FORMAT, type PlannedTarget, readServices, type Source, Unreadable } from "../shared/deployments.ts";
 import { updateComment } from "./comments.ts";
 import { type Api, complain, connect, env, GitHubError, plain, readRunning, requester, runUrl, setOutput } from "./github.ts";
 
@@ -132,6 +132,7 @@ async function makePlan(api: Api, plan: Plan): Promise<void> {
 const environment: EnvironmentName = oneOf(env("ENVIRONMENT"), ENVIRONMENTS, "environment");
 const api = connect();
 const plan: Plan = {
+  format: PLAN_FORMAT,
   environment,
   services: [],
   requestedBy: requester(),
@@ -143,7 +144,7 @@ const plan: Plan = {
 try {
   await makePlan(api, plan);
 } catch (error) {
-  if (!(error instanceof Refused)) throw error;
+  if (!(error instanceof Refused || error instanceof Unreadable)) throw error;
   plan.refused = error.message;
 }
 mkdirSync("out", { recursive: true });

@@ -23,6 +23,7 @@ import {
   type Level,
   MAX_RETRIES,
   SERVICES,
+  type TestInput,
 } from "../../shared/config.ts";
 import { TITLES, useEnvironment, useShop, useWhyNot, useWorkflow } from "./data.ts";
 import { Choice, Section, Segments, Submit } from "./form.tsx";
@@ -113,7 +114,7 @@ function Form({
         retries,
         time_limit: isGoodLimit ? limit : DEFAULT_TIME_LIMIT,
         note: note.trim(),
-      },
+      } satisfies Partial<Record<TestInput, unknown>>,
     });
     if (result.ok) navigate({ to: `/reports/${result.data.runId}` });
   };

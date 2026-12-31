@@ -1,7 +1,7 @@
 // What is deployed, and what may be deployed next. The workflow decides with it, and the plugin shows the same
 // answer before someone starts a deployment.
 
-import { list, number, object, oneOf, orNull, text } from "./checks.ts";
+import { checkFormat, list, number, object, oneOf, orNull, text } from "./checks.ts";
 import {
   ENVIRONMENTS,
   type EnvironmentName,
@@ -15,8 +15,13 @@ import {
 /** Where a commit comes from. */
 export type Source = { type: "main" } | { type: "pull_request"; number: number; title: string; branch: string };
 
+/** Goes up only when older code would misread a release. See "Formats" in AGENTS.md first. */
+export const RELEASE_FORMAT = 1;
+
 /** The payload of a deployment on GitHub. */
 export interface Release {
+  format: typeof RELEASE_FORMAT;
+  /** Stays in this place in every format, because `serviceOf` has to find it. */
   service: Service;
   /** The version in the `package.json` of the service. */
   version: string;
@@ -42,8 +47,10 @@ export function readSource(data: unknown): Source {
 }
 
 export function readRelease(data: unknown): Release {
-  const release = object(data, "The payload");
+  const release = object(data, "The release");
+  checkFormat(release, RELEASE_FORMAT, "The release");
   return {
+    format: RELEASE_FORMAT,
     service: oneOf(release.service, SERVICES, "service"),
     version: text(release.version, "version"),
     sha: text(release.sha, "sha"),
@@ -54,17 +61,35 @@ export function readRelease(data: unknown): Release {
   };
 }
 
-/** Null for a deployment that something else made, such as GitHub for a job or a person by hand. */
-export function releaseOf(payload: unknown): Release | null {
-  try {
-    return readRelease(payload);
-  } catch {
-    return null;
-  }
+/**
+ * The service that a deployment is about, in any format. Null when something else made the deployment, such as GitHub
+ * for a job, and for a service that this version does not have.
+ *
+ * What names a service is a release, even if `readRelease` cannot read it. To skip that one would show an older version
+ * as live, and let someone deploy over it.
+ */
+export function serviceOf(payload: unknown): Service | null {
+  const service = typeof payload === "object" && payload !== null && "service" in payload ? payload.service : null;
+  return isService(service) ? service : null;
 }
 
 /** What runs in an environment. A service that was never deployed is missing. */
 export type Running<T extends Release = Release> = { [Name in Service]?: T };
+
+/** Nobody can say what runs in an environment, because the live deployment of a service cannot be read. */
+export class Unreadable extends Error {}
+
+/** Adds a deployment that succeeded. They have to come newest first, so an earlier one of the same service counts. */
+export function addRunning<T extends { deploymentId: number }>(running: Running<Release & T>, payload: unknown, facts: T): void {
+  const service = serviceOf(payload);
+  if (!service || running[service]) return;
+  try {
+    running[service] = { ...readRelease(payload), ...facts };
+  } catch (cause) {
+    const why = cause instanceof Error ? cause.message : String(cause);
+    throw new Unreadable(`Deployment ${facts.deploymentId} of ${service} cannot be read. ${why}`, { cause });
+  }
+}
 
 export type PullRequestSource = Extract<Source, { type: "pull_request" }>;
 
@@ -160,8 +185,11 @@ export function whyOutdated(
   return other ? `${nameOf(other)} has the environment now` : null;
 }
 
+export const PLAN_FORMAT = 1;
+
 /** What the workflow `deploy` writes about a run, in the artifact `deployment`. */
 export interface Plan {
+  format: typeof PLAN_FORMAT;
   environment: EnvironmentName;
   services: Service[];
   requestedBy: string;
@@ -181,9 +209,11 @@ export interface PlannedTarget extends Target {
 
 export function readPlan(data: unknown): Plan {
   const plan = object(data, "The plan");
+  checkFormat(plan, PLAN_FORMAT, "The plan");
   return {
+    format: PLAN_FORMAT,
     environment: oneOf(plan.environment, ENVIRONMENTS, "environment"),
-    services: list(plan.services, (service) => oneOf(service, SERVICES), "services"),
+    services: list(plan.services, (service) => oneOf(service, SERVICES, "Each service"), "services"),
     requestedBy: text(plan.requestedBy, "requestedBy"),
     note: text(plan.note, "note"),
     source: readSource(plan.source),
@@ -211,13 +241,31 @@ export function readPlan(data: unknown): Plan {
   };
 }
 
+/** How far the job of a service is, as the live data `deploy`. */
+export interface Phase {
+  service: Service;
+  phase: string;
+  done: number;
+  total: number;
+}
+
+export function readPhase(data: unknown): Phase {
+  const phase = object(data, "The phase");
+  return {
+    service: oneOf(phase.service, SERVICES, "service"),
+    phase: text(phase.phase, "phase"),
+    done: number(phase.done, "done"),
+    total: number(phase.total, "total"),
+  };
+}
+
 /** Reads the name of a run, such as `Deploy PR #12 to staging: frontend, backend`. */
 export function readRunTitle(title: string): { kind: "deploy" | "test"; environment: EnvironmentName; what: string; details: string } | null {
-  const deploy = /^Deploy (.+) to (\w+): (.*)$/.exec(title);
+  const deploy = /^Deploy (.+) to (\S+): (.*)$/.exec(title);
   if (deploy && isEnvironment(deploy[2])) {
     return { kind: "deploy", environment: deploy[2], what: deploy[1] ?? "", details: deploy[3] ?? "" };
   }
-  const test = /^Test (\w+): (.*)$/.exec(title);
+  const test = /^Test (\S+): (.*)$/.exec(title);
   if (test && isEnvironment(test[1])) return { kind: "test", environment: test[1], what: "", details: test[2] ?? "" };
   return null;
 }

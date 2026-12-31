@@ -23,7 +23,7 @@ import {
   useRunData,
 } from "@github-custom-ui/sdk";
 import { useId } from "react";
-import { COLLECTIONS, type EnvironmentName, SERVICES } from "../../shared/config.ts";
+import { ARTIFACTS, COLLECTIONS, type EnvironmentName, LIVE_DATA, SERVICES } from "../../shared/config.ts";
 import {
   type Attempt,
   type CollectionSummary,
@@ -41,10 +41,10 @@ import {
   type Totals,
 } from "../../shared/report.ts";
 import { isFromBefore, LoadRun } from "./activity.tsx";
-import { type NamedRun, TITLES, useEnvironment } from "./data.ts";
+import { type NamedRun, orUpdate, TITLES, useEnvironment } from "./data.ts";
 import { CancelRun, LogsLink } from "./deployment.tsx";
 import { Segments } from "./form.tsx";
-import { ButtonLink, cx, Facts, Header, Note, Progress, SERVICE_TITLES, SourceTag, Tag } from "./parts.tsx";
+import { ButtonLink, cx, Facts, Header, Note, Progress, SERVICE_TITLES, SourceTag, Tag, titleOfService } from "./parts.tsx";
 
 const filters = defineFilters({
   show: param.choice(["all", "failed", "flaky"], "all"),
@@ -75,9 +75,8 @@ export function ReportPage({ params }: PageProps<"/reports/$runId">) {
 
 function ReportOf({ run, environment }: NamedRun) {
   const report = useRunData(run.repo, run.id, {
-    artifact: "test-report",
-    file: "summary.json",
-    parse: readReport,
+    ...ARTIFACTS.report,
+    parse: orUpdate(readReport),
   });
   const isRunning = run.state !== "completed";
   // While a run goes on again, the report is from the attempt before.
@@ -123,7 +122,7 @@ function ReportOf({ run, environment }: NamedRun) {
 }
 
 const asSearch = ({ collections, level, match, retries, timeLimit }: Options) => ({
-  collections: collections.length === COLLECTIONS.length ? undefined : collections.join(","),
+  collections: COLLECTIONS.every(({ id }) => collections.includes(id)) ? undefined : collections.join(","),
   level,
   match,
   retries: String(retries),
@@ -132,7 +131,7 @@ const asSearch = ({ collections, level, match, retries, timeLimit }: Options) =>
 
 /** The progress of each collection, from the jobs themselves. */
 function Running({ run }: { run: Run }) {
-  const live = useLiveData(run, { name: "tests", parse: readProgress });
+  const live = useLiveData(run, { name: LIVE_DATA.tests, parse: readProgress });
   if (!live.data?.length)
     return <p className="text-muted">The tests are starting. The results appear here when they are done.</p>;
   return (
@@ -319,7 +318,7 @@ function Test({ run, test, slowest }: { run: Run; test: TestSummary; slowest: nu
         </span>
         <span className="hidden gap-2 sm:flex">
           {test.critical && <Tag>Critical</Tag>}
-          <Tag>{SERVICE_TITLES[test.service]}</Tag>
+          <Tag>{titleOfService(test.service)}</Tag>
         </span>
         <span className="hidden items-center gap-2 text-muted text-sm tabular-nums sm:flex">
           <span className="h-1 flex-1">
@@ -341,7 +340,7 @@ function Test({ run, test, slowest }: { run: Run; test: TestSummary; slowest: nu
 /** Loaded only when someone opens the test. */
 function Details({ run, test }: { run: Run; test: TestSummary }) {
   const details = useRunData(run.repo, run.id, {
-    artifact: "test-report",
+    artifact: ARTIFACTS.report.artifact,
     file: `details/${test.id}.json`,
     parse: readDetails,
   });
@@ -432,7 +431,7 @@ const Requests = ({ requests }: { requests: Sent[] }) => (
       <Table columns={["To", "Request", "Answer", "Took"]}>
         {requests.map(({ service, method, path, status, milliseconds }, index) => (
           <Row key={index}>
-            <Cell>{SERVICE_TITLES[service]}</Cell>
+            <Cell>{titleOfService(service)}</Cell>
             <Cell wide>
               <code>
                 {method} {path}

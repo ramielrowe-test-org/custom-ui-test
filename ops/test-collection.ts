@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { oneOf, object } from "../shared/checks.ts";
-import { COLLECTIONS, SERVICES, type Service } from "../shared/config.ts";
+import { COLLECTIONS, LIVE_DATA, SERVICES, type Service } from "../shared/config.ts";
 import { type Progress, readOptions, readTested } from "../shared/report.ts";
 import { run, start } from "../tests/run.ts";
 import { env } from "./github.ts";
@@ -44,7 +44,7 @@ function report(progress: Progress) {
     if (!waiting) return;
     const value = JSON.stringify(waiting);
     waiting = null;
-    await new Promise<void>((done) => execFile("live-data", ["set", "tests", value], () => done()));
+    await new Promise<void>((done) => execFile("live-data", ["set", LIVE_DATA.tests, value], () => done()));
   });
 }
 

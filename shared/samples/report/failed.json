@@ -1,0 +1,108 @@
+{
+  "environment": "staging",
+  "requestedBy": "ramielrowe",
+  "note": "",
+  "options": {
+    "collections": [
+      "smoke",
+      "checkout"
+    ],
+    "level": "full",
+    "match": "",
+    "retries": 1,
+    "timeLimit": 400
+  },
+  "startedAt": "2026-12-31T09:26:54.156Z",
+  "finishedAt": "2026-12-31T09:26:59.087Z",
+  "tested": {
+    "frontend": {
+      "service": "frontend",
+      "version": "2.2.0",
+      "sha": "45eb75d703bf8391479106293e8e310df6f2f780",
+      "message": "Ship for free from 30 euros",
+      "source": {
+        "type": "pull_request",
+        "number": 6,
+        "title": "Demo: ship for free from 30 euros",
+        "branch": "demo/free-shipping-from-30"
+      },
+      "requestedBy": "ramielrowe",
+      "note": "Trying free shipping from the app",
+      "deploymentId": 8980027951
+    },
+    "backend": {
+      "service": "backend",
+      "version": "1.5.0",
+      "sha": "45eb75d703bf8391479106293e8e310df6f2f780",
+      "message": "Ship for free from 30 euros",
+      "source": {
+        "type": "pull_request",
+        "number": 6,
+        "title": "Demo: ship for free from 30 euros",
+        "branch": "demo/free-shipping-from-30"
+      },
+      "requestedBy": "ramielrowe",
+      "note": "Trying free shipping from the app",
+      "deploymentId": 8980029279
+    },
+    "worker": {
+      "service": "worker",
+      "version": "1.2.0",
+      "sha": "45eb75d703bf8391479106293e8e310df6f2f780",
+      "message": "Ship for free from 30 euros",
+      "source": {
+        "type": "pull_request",
+        "number": 6,
+        "title": "Demo: ship for free from 30 euros",
+        "branch": "demo/free-shipping-from-30"
+      },
+      "requestedBy": "ramielrowe",
+      "note": "Trying free shipping from the app",
+      "deploymentId": 8980028567
+    }
+  },
+  "collections": [
+    {
+      "id": "smoke",
+      "milliseconds": 763,
+      "tests": [
+        {
+          "id": "smoke-1",
+          "title": "the frontend is healthy",
+          "status": "passed",
+          "critical": true,
+          "service": "frontend",
+          "milliseconds": 8,
+          "attempts": 1,
+          "error": null
+        }
+      ]
+    },
+    {
+      "id": "checkout",
+      "milliseconds": 1019,
+      "tests": [
+        {
+          "id": "checkout-4",
+          "title": "promises the same free shipping on the page",
+          "status": "failed",
+          "critical": false,
+          "service": "frontend",
+          "milliseconds": 164,
+          "attempts": 2,
+          "error": "The text does not match /Free shipping from €50\\.00/"
+        },
+        {
+          "id": "checkout-1",
+          "title": "adds up a cart",
+          "status": "passed",
+          "critical": true,
+          "service": "backend",
+          "milliseconds": 70,
+          "attempts": 1,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

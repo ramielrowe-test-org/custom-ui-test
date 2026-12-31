@@ -29,3 +29,12 @@ export function oneOf<const T extends string>(data: unknown, options: readonly T
 }
 export const orNull = <T>(data: unknown, read: (data: unknown) => T): T | null =>
   data === null || data === undefined ? null : read(data);
+
+/**
+ * Stops at data in a format that is newer than `known`. Data without a number is from before there were numbers, and
+ * has format 1. Call this before anything else is read, because a newer format can differ in all of it.
+ */
+export function checkFormat(data: Fields, known: number, what: string): void {
+  const format = data.format === undefined ? 1 : number(data.format, "format");
+  if (format > known) throw new Error(`${what} has format ${format}, but this version knows only up to ${known}`);
+}

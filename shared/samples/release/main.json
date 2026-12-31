@@ -1,0 +1,11 @@
+{
+  "service": "frontend",
+  "version": "2.1.0",
+  "sha": "3c9d731ee84e95e9c3d73f168305e893373a05dd",
+  "message": "Stop the services of another user (#5)",
+  "source": {
+    "type": "main"
+  },
+  "requestedBy": "ramielrowe",
+  "note": "Trying the discount codes"
+}

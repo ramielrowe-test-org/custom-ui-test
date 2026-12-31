@@ -1,0 +1,83 @@
+{
+  "environment": "staging",
+  "services": [
+    "backend"
+  ],
+  "requestedBy": "ramielrowe",
+  "note": "Trying the discount codes",
+  "source": {
+    "type": "pull_request",
+    "number": 7,
+    "title": "Demo: discount codes",
+    "branch": "demo/new-discount-codes"
+  },
+  "refused": null,
+  "targets": [
+    {
+      "service": "frontend",
+      "sha": "f97d9f7181bd56ecb552c3c578e4127d00cedae5",
+      "source": {
+        "type": "main"
+      },
+      "why": "returned",
+      "version": "2.1.0",
+      "message": "Add a plugin for the shop, and an image with it (#9)",
+      "from": {
+        "deploymentId": 8980027951,
+        "sha": "45eb75d703bf8391479106293e8e310df6f2f780",
+        "version": "2.2.0",
+        "source": {
+          "type": "pull_request",
+          "number": 6,
+          "title": "Demo: ship for free from 30 euros",
+          "branch": "demo/free-shipping-from-30"
+        }
+      }
+    },
+    {
+      "service": "backend",
+      "sha": "077e4977454ef0333213e0b4fd36439e89a46f12",
+      "source": {
+        "type": "pull_request",
+        "number": 7,
+        "title": "Demo: discount codes",
+        "branch": "demo/new-discount-codes"
+      },
+      "why": "requested",
+      "version": "1.5.0-codes",
+      "message": "Add discount codes",
+      "from": {
+        "deploymentId": 8980029279,
+        "sha": "45eb75d703bf8391479106293e8e310df6f2f780",
+        "version": "1.5.0",
+        "source": {
+          "type": "pull_request",
+          "number": 6,
+          "title": "Demo: ship for free from 30 euros",
+          "branch": "demo/free-shipping-from-30"
+        }
+      }
+    },
+    {
+      "service": "worker",
+      "sha": "f97d9f7181bd56ecb552c3c578e4127d00cedae5",
+      "source": {
+        "type": "main"
+      },
+      "why": "returned",
+      "version": "1.2.0",
+      "message": "Add a plugin for the shop, and an image with it (#9)",
+      "from": {
+        "deploymentId": 8980028567,
+        "sha": "45eb75d703bf8391479106293e8e310df6f2f780",
+        "version": "1.2.0",
+        "source": {
+          "type": "pull_request",
+          "number": 6,
+          "title": "Demo: ship for free from 30 euros",
+          "branch": "demo/free-shipping-from-30"
+        }
+      }
+    }
+  ]
+}
