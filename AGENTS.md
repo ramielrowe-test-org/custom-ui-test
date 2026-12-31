@@ -34,19 +34,24 @@ know GitHub, CI/CD and infrastructure. Keep its sentences simple, without em-das
 
 - A merge changes the workflows at once. The app changes only when someone updates it, and a tab that is open even later.
   A run that someone starts again uses its old scripts, up to 30 days later. So old and new code read the same data.
-- Add fields, and make them optional in the reader. That needs no new number, because older code ignores them.
+- Add fields, and make them optional in the reader. That needs no new number, as long as code that
+  ignores them is still right.
 - A new number is only for data that older code would misread. Then all deployments stop for older scripts. So first
   write the old and the new fields together, and let the reader accept the next number. For that, raise only the number that it gives
   to `checkFormat`. Then update the app, wait 30 days for the old runs, and only after that raise the constant and drop the old fields.
+- `test-plan.ts` and `test-report.ts` save what the readers returned. So a release inside a report has only the newest shape. While
+  both shapes are written, add the old fields there too.
 - Older code does not know a new service, so it ignores its deployments and cannot open its plans. Update the app before the first
   deployment of it, and don't run older deployments again for 30 days.
 - `Release` needs the most care. Deployments don't expire, and `Report` contains releases too. `service` stays where it is in
   every format.
 - When `readRunning` or `useEnvironment` cannot read the newest successful deployment of a service, that is an error. Never skip
-  it, because the one before is not what is live. If nobody can fix it, give that deployment the status `inactive`.
+  it, because the one before is not what is live. To solve it, bring back scripts that can read it. If that is
+  impossible, set that deployment to `inactive` and deploy the service again at once. Until then, nobody knows who has the environment.
 - Reports name collections and services as text, so that they still open after one is removed. Plans don't, because `deploy.ts`
   acts on them.
-- Never change a file in `shared/samples`. After a change to what the workflows write, add one.
+- Never change a file in `shared/samples`. After a change to what the workflows write, add one. Delete one only together with
+  the support for its format. The guide says when that is possible.
 - A new input needs a default, and has to be on `main` before an app that sends it is in use. Remove one only after no app
   sends it, because GitHub refuses a run with an unknown input.
 

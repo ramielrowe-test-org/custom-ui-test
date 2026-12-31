@@ -1,5 +1,5 @@
 // Reads what the workflows really wrote at some time. GitHub still has such data, so all of it has to stay readable.
-// Never change a sample. After a change to what the workflows write, add one.
+// Never change a sample. After a change to what the workflows write, add one. AGENTS.md says when one can go.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
