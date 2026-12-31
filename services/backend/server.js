@@ -43,7 +43,9 @@ function findProduct(id) {
   return product;
 }
 
-function addCart({ items }) {
+const DISCOUNTS = { WELCOME10: 0.1, SUMMER20: 0.2 };
+
+function addCart({ items, code }) {
   if (!Array.isArray(items) || items.length === 0) throw new Refused(400, "The cart is empty");
   const lines = items.map(({ productId, quantity }) => {
     const product = findProduct(productId);
@@ -52,8 +54,9 @@ function addCart({ items }) {
     return { productId, quantity, price: product.price, total: product.price * quantity };
   });
   const subtotal = lines.reduce((sum, line) => sum + line.total, 0);
-  const shipping = subtotal >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
-  const cart = { id: newId("cart"), lines, subtotal, shipping, total: subtotal + shipping };
+  const discount = Math.round(subtotal * DISCOUNTS[code]);
+  const shipping = subtotal - discount >= FREE_SHIPPING_FROM ? 0 : SHIPPING;
+  const cart = { id: newId("cart"), lines, subtotal, discount, shipping, total: subtotal - discount + shipping };
   carts.set(cart.id, cart);
   return cart;
 }
